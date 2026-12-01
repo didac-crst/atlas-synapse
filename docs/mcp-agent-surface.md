@@ -76,7 +76,7 @@ document *body* storage uses `ingest_source_content`, not evidence rows.)
 | `search_ontology` | “Which classes/predicates match this meaning?” |
 | `get_ontology_context` | “What predicates apply to this class?” |
 | `assert_statement` | “Store this fact” |
-| `assert_batch` | “Atomically store related facts / Observations” |
+| `assert_batch` | “Atomically store related facts / Observations” (default `response_mode=compact`) |
 | `correct_statement` | “Fix this fact” |
 | `retract_statement` | “Withdraw this fact” |
 | `repair_supersession_integrity` | “Fix this bad supersession edge” |

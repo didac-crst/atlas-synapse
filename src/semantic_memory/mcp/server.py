@@ -26,6 +26,7 @@ from semantic_memory.mcp.tools import (
     StatementMCPTools,
 )
 from semantic_memory.runtime_info import runtime_config
+from semantic_memory.schemas.batches import AssertBatchRequest
 from semantic_memory.schemas.memory_quality import RepairSupersessionIntegrityRequest
 from semantic_memory.schemas.proposals import (
     ApplyProposalRequest,
@@ -415,10 +416,13 @@ def build_all_mcp_tools() -> list[ToolSpec]:
             "assert_batch",
             "Atomically create entities and statements in one transaction (e.g. an "
             "Observation plus observationOf/observationType/numericValue/unit). "
-            "Rolls back entirely on ambiguity/rejection; reports created/reused/"
-            "ambiguous/rejected/ontology_required buckets. Prefer assert_statement "
-            "for ordinary single-fact writes.",
+            "Rolls back entirely on ambiguity/rejection. Default response_mode="
+            "compact (summary + client_item_id→id maps + full failure details); "
+            "use response_mode=full only for small batches/debugging. Dry-run ids "
+            "are provisional — commit with the original client_item_id payload. "
+            "Prefer assert_statement for ordinary single-fact writes.",
             lambda session, payload: StatementMCPTools(session).assert_batch(payload),
+            request_model=AssertBatchRequest,
             surface=McpToolSurface.AGENT,
         ),
         _payload_tool(

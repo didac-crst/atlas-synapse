@@ -229,7 +229,31 @@ Unknown predicates do not create ontology implicitly. They may include suggested
 
 ## Batch result
 
-`assert_batch` defaults to atomic behavior and returns created, reused, ambiguous, rejected, and ontology-required items explicitly. Partial acceptance is a future opt-in behavior.
+`assert_batch` defaults to atomic behavior. On success/failure it projects results
+with `response_mode` (default **`compact`** for MCP size safety):
+
+| Mode | Body |
+| --- | --- |
+| `compact` (default) | `summary` counts, `entity_ids` / `statement_ids` maps (`client_item_id` → UUID), full detail only for `rejected` / `ambiguous` / `ontology_required` |
+| `full` | Complete entity/statement objects in `created` / `reused` (small batches / debugging) |
+
+**Dry-run IDs are provisional.** A successful dry-run may return id maps, but those
+UUIDs are rolled back. The subsequent commit must reuse the original payload and
+`client_item_id` references — never dry-run database identifiers. The commit
+response returns authoritative persisted IDs (`identifiers_provisional=false`).
+
+**Response-size guard** (internal budget default 8 MiB estimated MCP wire size;
+OpenAI tunnel hard limit 10 MiB):
+
+| Situation | Behaviour |
+| --- | --- |
+| Full response over budget | Auto-downgrade to compact; `status` unchanged |
+| Compact still over budget | Bounded summary + `retrieval` hints; id maps omitted |
+| Dry-run succeeds but response undeliverable | No persistent knowledge (rollback) |
+| Commit succeeds but response undeliverable | Outcome preserved; retry same `idempotency_key`+payload |
+
+Oversized responses never flip a succeeded transaction to failed. Partial
+acceptance of batch items remains a future opt-in behaviour.
 
 ## Capabilities
 

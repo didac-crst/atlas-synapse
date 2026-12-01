@@ -17,7 +17,12 @@ from semantic_memory.ontology.observation_predicates import (
 )
 from semantic_memory.repositories.actors import ActorRepository
 from semantic_memory.schemas.actors import ActorEnsureRequest
-from semantic_memory.schemas.batches import AssertBatchRequest, BatchEntityItem, BatchStatementItem
+from semantic_memory.schemas.batches import (
+    AssertBatchRequest,
+    BatchEntityItem,
+    BatchResponseMode,
+    BatchStatementItem,
+)
 from semantic_memory.schemas.entities import CreateEntityRequest
 from semantic_memory.schemas.proposals import (
     ApplyProposalRequest,
@@ -218,6 +223,7 @@ def test_assert_batch_creates_observation_atomically(db_session: Session) -> Non
     result = BatchService(db_session).assert_batch(
         AssertBatchRequest(
             **_envelope(actor),
+            response_mode=BatchResponseMode.FULL,
             entities=[
                 BatchEntityItem(
                     client_item_id="obs-1",

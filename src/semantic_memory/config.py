@@ -190,6 +190,17 @@ class Settings(BaseSettings):
             "MCP clients must not guess or supply actor_key."
         ),
     )
+    mcp_response_budget_bytes: int = Field(
+        default=8 * 1024 * 1024,
+        alias="MCP_RESPONSE_BUDGET_BYTES",
+        ge=64 * 1024,
+        le=10 * 1024 * 1024,
+        description=(
+            "Max estimated MCP wire size (JSON × dual content/structuredContent) "
+            "for assert_batch responses. Below the OpenAI tunnel 10MiB hard limit. "
+            "Oversized full→compact→bounded; never flips a succeeded commit to failed."
+        ),
+    )
     http_host: str = Field(default="0.0.0.0", alias="HTTP_HOST")
     http_port: int = Field(default=8000, alias="HTTP_PORT", ge=1, le=65535)
     http_api_token: str = Field(default="", alias="HTTP_API_TOKEN")

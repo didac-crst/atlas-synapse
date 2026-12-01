@@ -12,7 +12,12 @@ from sqlalchemy.orm import Session
 from semantic_memory.models import ActorType, Entity, IngestionBatch, Statement
 from semantic_memory.models.enums import BatchStatus
 from semantic_memory.schemas.actors import ActorEnsureRequest
-from semantic_memory.schemas.batches import AssertBatchRequest, BatchEntityItem, BatchStatementItem
+from semantic_memory.schemas.batches import (
+    AssertBatchRequest,
+    BatchEntityItem,
+    BatchResponseMode,
+    BatchStatementItem,
+)
 from semantic_memory.services.actors import ActorService
 from semantic_memory.services.batches import BatchService
 
@@ -28,6 +33,7 @@ def test_assert_batch_creates_entity_and_statement(db_session: Session) -> None:
             actor_key="writer",
             request_id=uuid.uuid4(),
             idempotency_key=str(uuid.uuid4()),
+            response_mode=BatchResponseMode.FULL,
             entities=[
                 BatchEntityItem(
                     client_item_id="doc-1",
