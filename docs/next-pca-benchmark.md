@@ -4,8 +4,9 @@ The GCP Professional Cloud Architect (PCA) curriculum import is a **real**
 dogfood workload used as:
 
 1. Acceptance driver for Milestones I–J (bulk prepare/commit, async ops).  
-2. First Learning pilot (Milestone L) once curriculum ontology and extensions
-   exist.  
+2. First Learning pilot (Milestone L) under the **six-table** Learning domain
+   ([next-learning.md](next-learning.md)) after ontology generalization on a
+   clone — not the superseded ULKM-hierarchy sketch.  
 3. Permanent regression, concurrency, and performance benchmark.
 
 Exact fixture packaging (sanitized JSON path / content hash) is recorded when
@@ -38,7 +39,7 @@ dogfooding:
 | ID | Case |
 | --- | --- |
 | B1 | Prepare + commit ~199 hierarchy statements |
-| B2 | Full PCA catalog import (when Learning/sync v1 ready) |
+| B2 | Full PCA catalog import into `learning_scope` + nodes (Learning/sync v1) |
 | B3 | MCP disconnect during prepare; status recoverable by id |
 | B4 | Disconnect / timeout during commit; idempotent retry; no duplicate concepts |
 | B5 | Re-import same source → no duplicate external-ref entities |

@@ -158,7 +158,7 @@ until Milestone M cutover.
 | **I** | Universal mutation lifecycle (prepare / commit / AssumptionSet) | Implemented on `next` — [ADR-012](adr/ADR-012-universal-prepare-commit.md) |
 | **J** | Durable operations, single worker, notifications inbox | Implemented on `next` — [ADR-013](adr/ADR-013-operations-and-notifications.md) |
 | **K** | TimeEvents (N:N, min 1 association) | Implemented on `feature/time-events` — [ADR-014](adr/ADR-014-ulkm-vs-operational-tables.md) |
-| **L** | Learning + curriculum management (PCA pilot; sync v1 primitives) | Planned — after K validates extensions |
+| **L** | Learning six-table domain (PCA pilot; sync v1) | Design locked — [next-learning.md](next-learning.md); schema coding conditional on review acceptance |
 | **M** | Integrated validation + production cutover | Planned — [next-cutover.md](next-cutover.md) |
 
 Suggested feature branches (merge into `next`, not `main`):
@@ -186,7 +186,7 @@ Optional UI / advanced retrieval remain demand-driven as before.
 - Milestone I: universal mutation lifecycle — Implemented (`next`).
 - Milestone J: durable operations and notifications — Implemented (`next`).
 - Milestone K: TimeEvents (N:N, ≥1 association) — Implemented (`feature/time-events` → `next`).
-- Milestone L: Learning and curriculum management — Planned (`next`).
+- Milestone L: Learning (six-table functional domain) — Design locked (`feature/learning`); impl conditional.
 - Milestone M: integrated validation and production cutover — Planned.
 
 ## Stop conditions

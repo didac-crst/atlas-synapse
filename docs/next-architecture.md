@@ -113,40 +113,55 @@ Observations are not auto-registered.
 Precision: `year` | `month` | `day` | `datetime` with half-open bounds + GiST
 range index (validate with query plans).
 
-## Learning (Milestone L)
+## Learning (Milestone L) — six-table functional domain
+
+See [next-learning.md](next-learning.md) and [ADR-014](adr/ADR-014-ulkm-vs-operational-tables.md).
+
+**Supersedes** the prior sketch that stored curriculum hierarchy / assessments
+in ULKM and folded enrollment into `learning_item`.
 
 | Concern | Store |
 | --- | --- |
-| Curriculum, sections, concepts, case mappings | ULKM (`learning` domain ontology module) |
-| Personal enrollment, priority, next review | Extension `learning_item` |
-| Assessments / competency evidence | ULKM Assessment (about Person↔Concept) |
+| Curriculum / concept / objective / certification **identity & meaning** | ULKM (generic classes; not PCA-specific) |
+| Versioned programme boundary | Functional `learning_scope` |
+| Parallel learning tree + requirements | Functional `learning_scope_node` |
+| Programme participation | Functional `learning_enrollment` |
+| Personal competence state `(learner, target)` | Functional `learning_item` |
+| Assessment session + per-target history | `learning_assessment` + `learning_assessment_result` |
 
-Curriculum is **reusable across learners**. Personal progress is not duplicated
-into the curriculum graph. Concept rows must not carry mastery fields.
+**Locked invariants (summary)**
+
+- Six tables; Learning authoritative for hierarchy, requirements, enrollment,
+  personal state, and assessment history.
+- Objective-level mastery: `LearningObjective` as `target_entity_id` — no extra
+  column; `UNIQUE (learner, target)`.
+- Organizational nodes may lack ULKM refs; assessable nodes must reference ULKM.
+- Items independent of enrollments; learning without curriculum supported.
+- Published scopes immutable; enrollment pins a version.
+- Hierarchy ≠ prerequisites; mastery ≠ completion ≠ readiness (latter two
+  calculated).
+- Append-only assessment evidence; atomic record of session + results + mastery.
+- Prefer `coversKnowledge` in v1; migrate operational `contains*` into scope
+  nodes; UUID-preserving reclassification of production `PCAConcept` instances.
 
 ### Source sync v1 (supports PCA; not an ETL platform)
 
 **In scope:** stable external identifiers (`source_system` + catalog id),
 idempotent imports, provenance, explicit source-managed updates, completeness
-verification.
+verification — including Learning scope tree import.
 
 **Out of scope for v1:** scheduled sync, automatic removal reconciliation,
 multi-authority conflict engines.
 
 Matching an external reference does **not** grant authority to overwrite
-independently asserted knowledge. Local curriculum JSON may remain authoritative
-for catalog structure; AtlasSynapse remains authoritative for personal learning
-state.
+independently asserted knowledge or personal Learning state.
 
 ### PCA pilot and permanent benchmark
 
-GCP Professional Cloud Architect curriculum import is the first realistic
-Learning pilot and a **permanent** regression / concurrency / performance
-fixture (hierarchy batch ~199 statements; full catalog counts as dogfooded).
-
-Timeout root-cause investigation (MCP/tunnel vs DB vs resolution cost vs
-parallel `MCP_MAX_INFLIGHT` writes) is part of Milestone J validation — async
-improves consumer reliability but does not replace fixing overload.
+GCP Professional Cloud Architect remains the first Learning pilot and permanent
+benchmark ([next-pca-benchmark.md](next-pca-benchmark.md);
+[next-learning.md](next-learning.md) §9). Hierarchy moves into
+`learning_scope_node` after ontology generalization on a **clone**.
 
 ## Milestone H — knowledge ingestion (reassessment)
 
@@ -170,7 +185,7 @@ low-level write primitives under a closed plan).
 | `stage_changes` / `get_changeset` / `list_changesets` / `commit_changes` / `discard_changes` | I–J |
 | `get_notifications` / `acknowledge_notifications` | J |
 | `get_time_events` / `get_time_event_context` (+ thin upsert) | K |
-| Learning queue / assessment / enroll tools | L |
+| Learning scopes / enroll / items / assessments / progress | L — [next-learning.md](next-learning.md) §6 |
 
 Preserve existing write tool **names** and primary fields where practical;
 migrate internals.
@@ -193,6 +208,7 @@ migrate internals.
 | **U4** | Notifications | Distinguish `initiated_by` (actor), `recipient` (who should be informed — e.g. owner Person or shared inbox principal), and `acknowledged_by`. Personal inbox must be readable by authorized assistants (e.g. Trim) regardless of which agent initiated the work. |
 | U5 | TimeEvents write API | Thin upsert/delete of `time_event` + association set via auto prepare+commit; final state must keep ≥1 association (or delete the TimeEvent) |
 | U6 | Plan storage | New `execution_plan*` tables; KI does not own the plan store |
+| **U7** | Learning domain | Six functional tables (scope, node, enrollment, item, assessment, result); ULKM for identity/objectives only — [next-learning.md](next-learning.md) |
 
 ### Reuse (non-negotiable)
 
