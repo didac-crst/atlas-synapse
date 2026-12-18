@@ -231,6 +231,29 @@ class Settings(BaseSettings):
             "does not set recipient_actor_key (personal inbox principal)."
         ),
     )
+    notification_inbox_delegate_keys: list[str] = Field(
+        default_factory=list,
+        alias="NOTIFICATION_INBOX_DELEGATE_KEYS",
+        description=(
+            "Actor keys allowed to read another actor's notification inbox "
+            "(e.g. Trim reading the owner principal). Empty = only self."
+        ),
+    )
+    mutation_worker_poll_seconds: float = Field(
+        default=2.0, alias="MUTATION_WORKER_POLL_SECONDS", ge=0.2, le=60.0
+    )
+    mutation_worker_batch_size: int = Field(
+        default=1, alias="MUTATION_WORKER_BATCH_SIZE", ge=1, le=50
+    )
+    assert_batch_via_prepare_commit: bool = Field(
+        default=True,
+        alias="ASSERT_BATCH_VIA_PREPARE_COMMIT",
+        description=(
+            "When true, constructable assert_batch payloads use the universal "
+            "prepare/commit engine (sync auto-commit). Unsupported shapes fall back "
+            "to the legacy MutationRunner path."
+        ),
+    )
 
     def validate_production_secrets(self) -> None:
         """Fail closed when production is missing required shared secrets."""

@@ -103,7 +103,8 @@ def _id_maps(response: AssertBatchResponse) -> tuple[list[BatchIdMapping], list[
 
 
 def _retrieval_hints(response: AssertBatchResponse) -> dict[str, Any]:
-    return {
+    # Preserve engine / plan_id hints from prepare/commit bridge responses.
+    hints = {
         "batch_id": str(response.batch_id),
         "request_id": str(response.request_id),
         "note": (
@@ -112,6 +113,10 @@ def _retrieval_hints(response: AssertBatchResponse) -> dict[str, Any]:
             "not persist knowledge; re-submit the original client_item_id payload."
         ),
     }
+    for key, value in (response.retrieval or {}).items():
+        if key not in hints and value is not None:
+            hints[key] = value
+    return hints
 
 
 def project_compact(
@@ -121,7 +126,13 @@ def project_compact(
     max_failures: int | None = None,
 ) -> AssertBatchResponse:
     """Counts + optional id maps + failure details; strip success object bodies."""
-    entity_ids, statement_ids = _id_maps(response) if include_id_maps else ([], [])
+    if not include_id_maps:
+        entity_ids, statement_ids = [], []
+    elif response.entity_ids or response.statement_ids:
+        # Bridge / callers may already supply maps without hydrating FULL bodies.
+        entity_ids, statement_ids = list(response.entity_ids), list(response.statement_ids)
+    else:
+        entity_ids, statement_ids = _id_maps(response)
     failures = [*response.rejected, *response.ambiguous, *response.ontology_required]
     truncated = False
     if max_failures is not None and len(failures) > max_failures:

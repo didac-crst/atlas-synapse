@@ -22,8 +22,17 @@ from semantic_memory.mcp.tools import (
     EntityMCPTools,
     FeedbackMCPTools,
     OntologyMCPTools,
+    OperationsMCPTools,
     RetrievalMCPTools,
     StatementMCPTools,
+)
+from semantic_memory.schemas.execution_plans import (
+    CommitPlanRequest,
+    PrepareConstructedRequest,
+)
+from semantic_memory.schemas.notifications import (
+    AcknowledgeNotificationsRequest,
+    ListNotificationsRequest,
 )
 from semantic_memory.runtime_info import runtime_config
 from semantic_memory.schemas.batches import AssertBatchRequest
@@ -420,9 +429,49 @@ def build_all_mcp_tools() -> list[ToolSpec]:
             "compact (summary + client_item_id→id maps + full failure details); "
             "use response_mode=full only for small batches/debugging. Dry-run ids "
             "are provisional — commit with the original client_item_id payload. "
-            "Prefer assert_statement for ordinary single-fact writes.",
+            "Prefer assert_statement for ordinary single-fact writes. "
+            "Constructable batches use prepare/commit internally.",
             lambda session, payload: StatementMCPTools(session).assert_batch(payload),
             request_model=AssertBatchRequest,
+            surface=McpToolSurface.AGENT,
+        ),
+        _payload_tool(
+            "stage_changes",
+            "Prepare a durable execution plan (universal mutation engine). "
+            "Returns READY/BLOCKED/ACCEPTED. Use commit_changes for explicit commit, "
+            "or commit_policy=auto. Prefer async for large imports.",
+            lambda session, payload: OperationsMCPTools(session).stage_changes(payload),
+            request_model=PrepareConstructedRequest,
+            surface=McpToolSurface.AGENT,
+        ),
+        _payload_tool(
+            "commit_changes",
+            "Commit a READY execution plan by plan_id (decision-free applicator).",
+            lambda session, payload: OperationsMCPTools(session).commit_changes(payload),
+            request_model=CommitPlanRequest,
+            surface=McpToolSurface.AGENT,
+        ),
+        _payload_tool(
+            "get_changeset",
+            "Get execution plan / changeset status by plan_id.",
+            lambda session, payload: OperationsMCPTools(session).get_changeset(payload),
+            surface=McpToolSurface.AGENT,
+        ),
+        _payload_tool(
+            "get_notifications",
+            "List notification inbox items. Use recipient_actor_key when a delegated "
+            "assistant (e.g. Trim) reads the owner inbox; requires configured delegates.",
+            lambda session, payload: OperationsMCPTools(session).get_notifications(payload),
+            request_model=ListNotificationsRequest,
+            surface=McpToolSurface.AGENT,
+        ),
+        _payload_tool(
+            "acknowledge_notifications",
+            "Acknowledge notification inbox items.",
+            lambda session, payload: OperationsMCPTools(session).acknowledge_notifications(
+                payload
+            ),
+            request_model=AcknowledgeNotificationsRequest,
             surface=McpToolSurface.AGENT,
         ),
         _payload_tool(

@@ -58,3 +58,18 @@ Dry-run success with execute timeout may stem from MCP/tunnel limits, DB/lock
 contention, identity cost, response handling, or `MCP_MAX_INFLIGHT` write fan-out.
 Async execution improves consumer reliability but must be paired with
 measurement (Milestone J).
+
+## Milestone J clone measurement (2026-12-18)
+
+Isolated restore of emergency dump → local `atlas_synapse_pca_clone` (not
+production) → Alembic `f8a9b0c1d2e3` → `e8f9a0b1c2d3` → B1-scale hierarchy
+prepare+auto-commit → DROP clone. Script: `scripts/pca_bench_on_clone.sh`.
+
+| Metric | Value |
+| --- | ---: |
+| Pre-migrate entities / statements | 1334 / 6017 |
+| Hierarchy plan | 6 sections + 88 concepts + 199 `relatedTo` |
+| Result | `COMMITTED`, 293 client ids mapped |
+| Elapsed (prepare+commit) | ~14.6 s |
+| Post entities / statements | 1428 / 6216 |
+| Production | Untouched (`atlas_synapse` still `f8a9b0c1d2e3`) |

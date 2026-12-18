@@ -23,6 +23,12 @@ FORBIDDEN_HOST_MARKERS = frozenset(
 )
 # Host-published production Postgres port on the Satellite host.
 FORBIDDEN_HOST_PORTS = frozenset({2040})
+FORBIDDEN_USERNAMES = frozenset(
+    {
+        "atlas_synapse_app",
+        "satellite_admin",
+    }
+)
 
 # Only these database names may be used by automated tests.
 ALLOWED_TEST_DB_NAMES = frozenset(
@@ -71,6 +77,8 @@ def assert_not_production_database(url: str, *, context: str = "database access"
             reasons.append(f"host '{parsed.host}' matches production marker '{marker}'")
     if parsed.port in FORBIDDEN_HOST_PORTS:
         reasons.append(f"port {parsed.port} is the Satellite production Postgres publish port")
+    if parsed.username in FORBIDDEN_USERNAMES:
+        reasons.append(f"username '{parsed.username}' is a production database role")
     if reasons:
         raise DatabaseSafetyError(
             f"Refusing {context}: " + "; ".join(reasons)

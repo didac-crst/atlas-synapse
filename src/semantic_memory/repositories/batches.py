@@ -27,9 +27,10 @@ class BatchRepository:
         item_count: int,
         metadata_json: dict[str, Any] | None = None,
         status: BatchStatus = BatchStatus.RUNNING,
+        batch_id: uuid.UUID | None = None,
     ) -> IngestionBatch:
         row = IngestionBatch(
-            id=uuid.uuid4(),
+            id=batch_id or uuid.uuid4(),
             actor_id=actor_id,
             status=status.value,
             item_count=item_count,

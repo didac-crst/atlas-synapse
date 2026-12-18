@@ -33,3 +33,25 @@ def run_mcp() -> None:
         run_mcp_server()
     except KeyboardInterrupt:
         sys.exit(0)
+
+
+def run_mutation_worker() -> None:
+    """Run the durable mutation worker loop."""
+    import argparse
+    import logging
+
+    from semantic_memory.config import get_settings
+    from semantic_memory.observability.logging import configure_logging
+    from semantic_memory.services.mutation_worker_loop import run_worker_forever
+
+    parser = argparse.ArgumentParser(description="AtlasSynapse mutation worker")
+    parser.add_argument("--once", action="store_true", help="Process at most one batch and exit")
+    parser.add_argument("--worker-id", default=None)
+    args, _unknown = parser.parse_known_args()
+    cfg = get_settings()
+    configure_logging(cfg.log_level)
+    logging.getLogger(__name__).info("starting mutation worker")
+    try:
+        run_worker_forever(settings=cfg, worker_id=args.worker_id, once=args.once)
+    except KeyboardInterrupt:
+        sys.exit(0)

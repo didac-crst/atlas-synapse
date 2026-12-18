@@ -219,6 +219,51 @@ def test_sync_commit_notification_atomic(db_session: Session) -> None:
     assert count == 1
 
 
+def test_inbox_delegate_required_for_cross_actor_read(db_session: Session) -> None:
+    _ensure_actor(db_session, "writer")
+    _ensure_actor(db_session, "trim")
+    service = MutationPlanService(db_session)
+    service.prepare_constructed(
+        PrepareConstructedRequest(
+            actor_key="writer",
+            request_id=uuid.uuid4(),
+            idempotency_key=str(uuid.uuid4()),
+            commit_policy=CommitPolicy.AUTO,
+            recipient_actor_key="trim",
+            entities=[
+                PlanEntityIntent(
+                    client_item_id="e1",
+                    canonical_name=f"Authz Inbox {uuid.uuid4().hex[:8]}",
+                    class_key="Document",
+                )
+            ],
+        )
+    )
+    inbox = NotificationService(db_session)
+    with pytest.raises(Exception, match="Not authorized"):
+        inbox.list_for_actor(
+            ListNotificationsRequest(
+                actor_key="writer",
+                recipient_actor_key="trim",
+                unread_only=True,
+            )
+        )
+    # Delegate Trim (self) can read; configure writer as delegate for cross-read.
+    from semantic_memory.config import Settings
+
+    delegated = NotificationService(
+        db_session, settings=Settings(NOTIFICATION_INBOX_DELEGATE_KEYS=["writer"])
+    )
+    notes = delegated.list_for_actor(
+        ListNotificationsRequest(
+            actor_key="writer",
+            recipient_actor_key="trim",
+            unread_only=True,
+        )
+    )
+    assert len(notes) == 1
+
+
 def test_acknowledge_notification(db_session: Session) -> None:
     _ensure_actor(db_session, "writer")
     _ensure_actor(db_session, "trim")

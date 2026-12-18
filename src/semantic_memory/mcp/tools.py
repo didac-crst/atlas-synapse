@@ -678,3 +678,89 @@ class FeedbackMCPTools:
             payload,
             lambda p: self._feedback.report_feedback(ReportFeedbackRequest.model_validate(p)),
         )
+
+
+class OperationsMCPTools:
+    """Prepare/commit plans and notification inbox (Milestone J)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def stage_changes(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from semantic_memory.schemas.execution_plans import PrepareConstructedRequest
+        from semantic_memory.services.mutation_plan import MutationPlanService
+
+        return _run_mutation(
+            self._session,
+            payload,
+            lambda p: MutationPlanService(self._session).prepare_constructed(
+                PrepareConstructedRequest.model_validate(p)
+            ),
+        )
+
+    def commit_changes(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from semantic_memory.schemas.execution_plans import CommitPlanRequest
+        from semantic_memory.services.mutation_plan import MutationPlanService
+
+        return _run_mutation(
+            self._session,
+            payload,
+            lambda p: MutationPlanService(self._session).commit(
+                CommitPlanRequest.model_validate(p)
+            ),
+        )
+
+    def get_changeset(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from semantic_memory.services.mutation_plan import MutationPlanService
+
+        try:
+            plan_id = uuid.UUID(str(payload.get("plan_id") or payload.get("changeset_id")))
+            view = MutationPlanService(self._session).get_plan(plan_id)
+            return view.model_dump(mode="json")
+        except DomainError as exc:
+            return _error(exc)
+        except (ValidationError, ValueError, TypeError) as exc:
+            return _error(
+                ValidationFailedError(
+                    "Request validation failed",
+                    details={"error": str(exc)},
+                )
+            )
+
+    def get_notifications(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from semantic_memory.schemas.notifications import ListNotificationsRequest
+        from semantic_memory.services.notifications import NotificationService
+
+        try:
+            prepared = prepare_mcp_mutation_payload(self._session, payload)
+            req = ListNotificationsRequest.model_validate(prepared)
+            rows = NotificationService(self._session).list_for_actor(req)
+            return {"notifications": [row.model_dump(mode="json") for row in rows]}
+        except DomainError as exc:
+            return _error(exc)
+        except (ValidationError, ValueError) as exc:
+            return _error(
+                ValidationFailedError(
+                    "Request validation failed",
+                    details={"error": str(exc)},
+                )
+            )
+
+    def acknowledge_notifications(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from pydantic import BaseModel
+
+        from semantic_memory.schemas.notifications import AcknowledgeNotificationsRequest
+        from semantic_memory.services.notifications import NotificationService
+
+        class _AckResult(BaseModel):
+            acknowledged: int
+
+        return _run_mutation(
+            self._session,
+            payload,
+            lambda p: _AckResult(
+                acknowledged=NotificationService(self._session).acknowledge(
+                    AcknowledgeNotificationsRequest.model_validate(p)
+                )
+            ),
+        )

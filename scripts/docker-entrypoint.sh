@@ -17,6 +17,9 @@ case "$cmd" in
   mcp)
     exec semantic-memory-mcp
     ;;
+  worker)
+    exec semantic-memory-worker "$@"
+    ;;
   *)
     exec "$cmd" "$@"
     ;;

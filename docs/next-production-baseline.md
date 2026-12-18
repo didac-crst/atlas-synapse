@@ -71,5 +71,17 @@ See `MANIFEST.json` and `restore-verify.json` in the backup directories.
 
 - `semantic_memory.db_safety` fail-closed allowlist: tests may only use
   `semantic_memory_test`.
-- Forbidden: DB `atlas_synapse`, host `satellite-postgres-timescale`, port `2040`.
+- Forbidden: DB `atlas_synapse`, host `satellite-postgres-timescale`, port `2040`,
+  usernames `atlas_synapse_app` / `satellite_admin`.
 - Pytest sets `ATLAS_SYNAPSE_TEST_MODE=1`; Alembic refuses non-allowlisted URLs in that mode.
+- Local Compose Postgres role `semantic_memory_test` for isolated test DB access
+  (`scripts/ensure_local_test_db.sh`).
+- Production `atlas_synapse`: `REVOKE CONNECT … FROM PUBLIC` applied on
+  `satellite-postgres-timescale` (app + admin retain CONNECT; verified
+  `public_connect=false`, live entity count unchanged).
+
+## Backups (Satellite IT-Ops — not AtlasSynapse)
+
+Reuse `/srv/satellite/ops/postgres-backup` (daily logical dumps including
+`atlas_synapse` → `/mnt/it-ops/...`). Do **not** add an app-specific backup
+service. IT-Ops backlog: `ops/postgres-backup/docs/backlog.md`.

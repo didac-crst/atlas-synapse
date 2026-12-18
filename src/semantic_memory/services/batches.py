@@ -23,8 +23,10 @@ from semantic_memory.config import get_settings
 from semantic_memory.schemas.batches import (
     AssertBatchRequest,
     AssertBatchResponse,
+    BatchIdMapping,
     BatchItemOutcome,
     BatchItemResult,
+    BatchResultSummary,
 )
 from semantic_memory.schemas.entities import CreateEntityRequest, ResolutionOutcome
 from semantic_memory.schemas.statements import AssertionOutcome, AssertStatementRequest
@@ -62,6 +64,25 @@ class BatchService:
     def assert_batch(self, request: AssertBatchRequest) -> AssertBatchResponse:
         actor = self._actors.require_active_actor(request.actor_key)
         self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
+        settings = get_settings()
+        if settings.assert_batch_via_prepare_commit and not request.dry_run:
+            try:
+                from semantic_memory.services.mutation_plan import MutationPlanService
+                from semantic_memory.services.mutation_plan.batch_bridge import (
+                    assert_batch_via_prepare_commit,
+                )
+
+                view = assert_batch_via_prepare_commit(
+                    MutationPlanService(self._session), request
+                )
+                return self._response_from_plan(
+                    view=view, request=request, actor_id=actor.id
+                )
+            except ValidationFailedError as exc:
+                # Unsupported shape → legacy path; other validation errors propagate.
+                message = (exc.message or "").lower()
+                if "bridge" not in message and "prepare/commit bridge" not in message:
+                    raise
         return self._mutations.run(
             actor=actor,
             operation_name="assert_batch",
@@ -69,6 +90,188 @@ class BatchService:
             response_model=AssertBatchResponse,
             constraint_name="batch_write",
             execute=lambda: self._assert_batch_body(request=request, actor_id=actor.id),
+        )
+
+    def _response_from_plan(
+        self, *, view, request: AssertBatchRequest, actor_id: uuid.UUID
+    ) -> AssertBatchResponse:
+        from semantic_memory.models.enums import ExecutionPlanStatus
+        from semantic_memory.schemas.entities import CreateEntityResponse
+        from semantic_memory.schemas.statements import AssertStatementResponse
+
+        item_count = len(request.entities) + len(request.statements)
+        # Idempotent prepare/commit replays share plan_id; reuse that as the
+        # ingestion_batch primary key so batch_id stays stable across retries.
+        existing = self._batches.get(view.plan_id)
+        if existing is not None:
+            batch = existing
+        else:
+            batch = self._batches.create(
+                actor_id=actor_id,
+                request_id=request.request_id,
+                item_count=item_count,
+                status=BatchStatus.RUNNING,
+                batch_id=view.plan_id,
+            )
+        committed = view.status == ExecutionPlanStatus.COMMITTED
+        created: list[BatchItemResult] = []
+        rejected: list[BatchItemResult] = []
+        ontology_required: list[BatchItemResult] = []
+        entity_ids: list[BatchIdMapping] = []
+        statement_ids: list[BatchIdMapping] = []
+        client_map = view.client_id_map or {}
+
+        if not committed:
+            for blocker in view.blockers or []:
+                item = BatchItemResult(
+                    client_item_id=blocker.client_item_id or "plan",
+                    outcome=(
+                        BatchItemOutcome.ONTOLOGY_REQUIRED
+                        if blocker.error_code
+                        in {
+                            UnknownPredicateError.error_code,
+                            UnknownClassError.error_code,
+                        }
+                        else BatchItemOutcome.REJECTED
+                    ),
+                    error_code=blocker.error_code,
+                    message=blocker.message,
+                    details=dict(blocker.details or {}),
+                )
+                if item.outcome == BatchItemOutcome.ONTOLOGY_REQUIRED:
+                    ontology_required.append(item)
+                else:
+                    rejected.append(item)
+            if not ontology_required and not rejected:
+                rejected.append(
+                    BatchItemResult(
+                        client_item_id="plan",
+                        outcome=BatchItemOutcome.REJECTED,
+                        error_code=view.error_code,
+                        message=view.error_message,
+                        details={
+                            "plan_id": str(view.plan_id),
+                            "status": view.status.value,
+                        },
+                    )
+                )
+            self._batches.set_status(
+                batch,
+                status=BatchStatus.FAILED,
+                metadata_json={
+                    "atomic": True,
+                    "engine": "prepare_commit",
+                    "plan_id": str(view.plan_id),
+                    "plan_status": view.status.value,
+                    "ontology_required": len(ontology_required),
+                    "rejected": len(rejected),
+                },
+            )
+            return self._project_response(
+                request,
+                AssertBatchResponse(
+                    batch_id=batch.id,
+                    status=BatchStatus.FAILED,
+                    created=[],
+                    reused=[],
+                    ambiguous=[],
+                    rejected=rejected,
+                    ontology_required=ontology_required,
+                    request_id=request.request_id,
+                    retrieval={
+                        "plan_id": str(view.plan_id),
+                        "engine": "prepare_commit",
+                    },
+                ),
+            )
+
+        for item in request.entities:
+            entity_uuid = client_map.get(item.client_item_id)
+            if entity_uuid is None:
+                continue
+            entity_ids.append(
+                BatchIdMapping(
+                    client_item_id=item.client_item_id,
+                    id=entity_uuid,
+                    outcome=BatchItemOutcome.CREATED,
+                )
+            )
+            entity_payload = None
+            if request.response_mode.value == "full":
+                entity_payload = CreateEntityResponse(
+                    outcome=ResolutionOutcome.CREATE,
+                    entity=self._entity_service.get(entity_uuid),
+                    request_id=request.request_id,
+                )
+            created.append(
+                BatchItemResult(
+                    client_item_id=item.client_item_id,
+                    outcome=BatchItemOutcome.CREATED,
+                    entity=entity_payload,
+                )
+            )
+        for item in request.statements:
+            statement_uuid = client_map.get(item.client_item_id)
+            if statement_uuid is None:
+                continue
+            statement_ids.append(
+                BatchIdMapping(
+                    client_item_id=item.client_item_id,
+                    id=statement_uuid,
+                    outcome=BatchItemOutcome.CREATED,
+                )
+            )
+            statement_payload = None
+            statement_ref = None
+            if request.response_mode.value == "full":
+                statement_ref = self._statement_service.get(statement_uuid)
+                statement_payload = AssertStatementResponse(
+                    outcome=AssertionOutcome.CREATE,
+                    statement=statement_ref,
+                    request_id=request.request_id,
+                )
+            created.append(
+                BatchItemResult(
+                    client_item_id=item.client_item_id,
+                    outcome=BatchItemOutcome.CREATED,
+                    statement=statement_payload,
+                    statement_ref=statement_ref,
+                )
+            )
+
+        self._batches.set_status(
+            batch,
+            status=BatchStatus.SUCCEEDED,
+            metadata_json={
+                "atomic": True,
+                "engine": "prepare_commit",
+                "plan_id": str(view.plan_id),
+                "created": len(created),
+            },
+        )
+        return self._project_response(
+            request,
+            AssertBatchResponse(
+                batch_id=batch.id,
+                status=BatchStatus.SUCCEEDED,
+                created=created,
+                reused=[],
+                ambiguous=[],
+                rejected=[],
+                ontology_required=[],
+                request_id=request.request_id,
+                summary=BatchResultSummary(
+                    entities_created=len(entity_ids),
+                    statements_created=len(statement_ids),
+                    item_count=item_count,
+                ),
+                entity_ids=entity_ids,
+                statement_ids=statement_ids,
+                retrieval={
+                    "plan_id": str(view.plan_id),
+                    "engine": "prepare_commit",
+                },
+            ),
         )
 
     def _assert_batch_body(
