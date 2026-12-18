@@ -1,0 +1,324 @@
+{
+  "generated_at": "2026-12-18T21:44:37.561573+00:00",
+  "database": "atlas_synapse_learning_clone",
+  "production_touched": false,
+  "milestone_l_closure": "OPEN",
+  "ontology_generalization": {
+    "classes": [
+      {
+        "key": "Concept",
+        "propose_status": "in_review",
+        "apply_outcome": "APPLIED",
+        "proposal_id": "7a4de284-6816-44e3-8168-d3aef68a4eb3"
+      },
+      {
+        "key": "Curriculum",
+        "propose_status": "in_review",
+        "apply_outcome": "APPLIED",
+        "proposal_id": "33f797ae-e96d-4bbf-a564-1125c62e635b"
+      },
+      {
+        "key": "LearningObjective",
+        "propose_status": "in_review",
+        "apply_outcome": "APPLIED",
+        "proposal_id": "a6a5f5bb-5225-4c74-ad49-3a6913bb6a3d"
+      },
+      {
+        "key": "Certification",
+        "propose_status": "in_review",
+        "apply_outcome": "APPLIED",
+        "proposal_id": "879fd0bc-361c-4884-9928-b1df5942d9b4"
+      }
+    ],
+    "predicates": [
+      {
+        "key": "coversKnowledge",
+        "propose_status": "in_review",
+        "apply_outcome": "APPLIED",
+        "proposal_id": "db3e16fd-be6a-4052-886b-baf3cfc5bfaf"
+      },
+      {
+        "key": "requiresKnowledgeOf",
+        "propose_status": "in_review",
+        "apply_outcome": "APPLIED",
+        "proposal_id": "6b295212-9ceb-49f7-8fcd-09d509b80fcd"
+      },
+      {
+        "key": "addressesKnowledge",
+        "propose_status": "in_review",
+        "apply_outcome": "APPLIED",
+        "proposal_id": "3b3d411e-f58c-4dd5-8850-877727e6a7bd"
+      },
+      {
+        "key": "preparesFor",
+        "propose_status": "in_review",
+        "apply_outcome": "APPLIED",
+        "proposal_id": "aa15e9f3-add3-47aa-aafc-564927b3ded6"
+      }
+    ],
+    "pca_specific_dependency": "Learning tables do not FK to PCAConcept. Import initially misused Document; remediated to Concept/Curriculum/LearningObjective/Skill. PCAConcept remains unused (0 instances)."
+  },
+  "reclassification": {
+    "targets_considered": 322,
+    "reclassified": 322,
+    "distribution_after_heuristic": {
+      "Curriculum": 2,
+      "Concept": 236,
+      "LearningObjective": 80,
+      "Skill": 4
+    }
+  },
+  "semantic_enrichment": {
+    "enriched": 12,
+    "plan_status": "committed",
+    "elapsed_s": 0.181,
+    "sample_names": [
+      "PCA::0000::Elasticity",
+      "PCA::0001::Agility",
+      "PCA::0002::Global Reach and Geo- Distribution",
+      "PCA::0003::Availability",
+      "PCA::0004::Latency",
+      "PCA::0005::Capital Expenditure (CapEx)"
+    ],
+    "statements_attempted": 24,
+    "blockers": []
+  },
+  "content_integrity": {
+    "pre_existing_statements_still_present": 6017,
+    "total_statements": 6041,
+    "why_statement_count_initially_unchanged": "Learning import created entities + learning_scope_node rows only; it did not assert ULKM statements. Hierarchy lives in Learning tables. This final validation adds description/coversKnowledge statements for a sample.",
+    "imported_entity_class_distribution": [
+      {
+        "key": "Concept",
+        "count": 236
+      },
+      {
+        "key": "LearningObjective",
+        "count": 80
+      },
+      {
+        "key": "Skill",
+        "count": 4
+      },
+      {
+        "key": "Curriculum",
+        "count": 2
+      }
+    ],
+    "statements_involving_pca_or_curriculum": 24,
+    "pre_existing_statement_samples": [
+      {
+        "canonical_name": "Florian Ehrig requests architectural advice from Didac and colleagues \u2014 2026-12-15",
+        "predicate": "relatedTo",
+        "object": "Airbus"
+      },
+      {
+        "canonical_name": "Didac prepares architectural recommendations and expresses interest in contributing \u2014 2026-12-18",
+        "predicate": "description",
+        "object": "On 18 December 2026, Didac prepared a reply to the collective request, offering constructive architectural recommendations and explicitly expressing interest in contributing to architecture and implementation. Didac indicated his intention to send it; delivery is not independently confirmed."
+      },
+      {
+        "canonical_name": "Florian Ehrig requests architectural advice from Didac and colleagues \u2014 2026-12-15",
+        "predicate": "actor",
+        "object": "Florian Ehrig"
+      },
+      {
+        "canonical_name": "Florian Ehrig requests architectural advice from Didac and colleagues \u2014 2026-12-15",
+        "predicate": "hasParticipant",
+        "object": "Didac"
+      },
+      {
+        "canonical_name": "Florian Ehrig requests architectural advice from Didac and colleagues \u2014 2026-12-15",
+        "predicate": "relatedTo",
+        "object": "Airbus career development discussion \u2014 Didac and Florian Ehrig \u2014 2026-12-09"
+      },
+      {
+        "canonical_name": "Florian Ehrig requests architectural advice from Didac and colleagues \u2014 2026-12-15",
+        "predicate": "source",
+        "object": "Career-context summary of architectural consultation \u2014 2026-12-15 to 2026-12-18"
+      },
+      {
+        "canonical_name": "Florian Ehrig requests architectural advice from Didac and colleagues \u2014 2026-12-15",
+        "predicate": "description",
+        "object": "On 15 December 2026, Florian invited Didac and three colleagues to provide architectural judgment on a proposed enterprise AI initiative and collectively praised their agentic harness expertise."
+      },
+      {
+        "canonical_name": "Didac prepares architectural recommendations and expresses interest in contributing \u2014 2026-12-18",
+        "predicate": "actor",
+        "object": "Didac"
+      }
+    ],
+    "document_placeholder_finding": "Initial import classified 322 targets as Document with 0 descriptions/aliases/external_refs \u2014 ULKM used as identity registry. Remediated on clone."
+  },
+  "pca_completeness": {
+    "datasets": {
+      "b1_synthetic_benchmark": {
+        "purpose": "Milestone J prepare/commit scale bench (not catalog completeness)",
+        "sections": 6,
+        "concepts": 88,
+        "relatedTo_edges": 199,
+        "source": "scripts/pca_bench_on_clone.sh synthetic Document entities"
+      },
+      "l_validation_csv_import": {
+        "purpose": "Real gcp-pca exam-style concept prompts \u2192 Learning scope",
+        "source": "/srv/satellite/apps/gcp-pca/src/data/source/gcp-pca-exam-style-corrected.csv",
+        "rows": 319,
+        "chapters_groups": 34,
+        "unique_source_prompts": 319,
+        "case_studies": "not modeled as separate scope branch in this CSV import"
+      }
+    },
+    "relationship": "The 88/6/199 figures are a synthetic hierarchy stress test. The 34/319 figures are a different dataset (exam-question concept bank). They are not comparable completeness metrics for the same catalog.",
+    "scope_accounting_expected": {
+      "unique_canonical_targets": 319,
+      "group_nodes": 35,
+      "target_node_occurrences": 319,
+      "learning_objectives_vs_concepts": "assigned by heuristic on clone remediation",
+      "reused_ulkm_entities": 0,
+      "newly_created_entities": 321,
+      "case_study_coverage": "absent from CSV import path"
+    }
+  },
+  "performance": {
+    "probe_batch_20_concepts": {
+      "status": "committed",
+      "wall_s": 1.095,
+      "note": "AUTO prepare+commit includes identity resolve + apply",
+      "per_entity_s": 0.055
+    },
+    "idempotent_scope_reimport": {
+      "blocked": true,
+      "elapsed_s": 0.009
+    },
+    "original_211s_attribution_estimate": {
+      "entity_batches": "\u22488\u00d740 Concept/Document creates via prepare/commit",
+      "scope_node_upserts": "354 individual LEARNING_APPLY plans (dominant cost)",
+      "publish_validate": "tree DFS once",
+      "estimated_bottleneck": "Per-node Learning upsert round-trips (354 sequential prepare/commit), not identity resolution alone. Probe ~0.055s/entity for batch creates.",
+      "optimization_candidate": "Batch multiple upsert_node actions into one LEARNING_APPLY plan",
+      "premature_optimize": false
+    },
+    "prep_vs_commit_note": "Current MutationPlanService AUTO path does not expose separate prep/commit timings in result JSON; probe uses wall clock around prepare_constructed(AUTO).",
+    "_unused_prep_marker": 6.7e-05
+  },
+  "mcp_e2e": {
+    "list_scopes_ok": true,
+    "scope_count": 3,
+    "tree_nodes": 354,
+    "tree_ok": true,
+    "staged_prepare_status": "ready",
+    "staged_commit_status": "committed",
+    "staged_elapsed_s": 0.182
+  },
+  "bw_n_matrix": [
+    {
+      "id": "B1",
+      "case": "Prepare+commit ~199 hierarchy statements",
+      "status": "PASS",
+      "note": "Prior Milestone J clone bench"
+    },
+    {
+      "id": "B2",
+      "case": "Full PCA catalog into learning_scope",
+      "status": "PASS_WITH_LIMITATIONS",
+      "note": "CSV exam bank imported; not ULKM contains* migration; Document\u2192remediated"
+    },
+    {
+      "id": "B3",
+      "case": "MCP disconnect during prepare; recoverable",
+      "status": "NOT_RETEST_THIS_PASS",
+      "note": "Covered by Milestone J ops design; not re-run"
+    },
+    {
+      "id": "B4",
+      "case": "Disconnect during commit; idempotent retry",
+      "status": "NOT_RETEST_THIS_PASS",
+      "note": "Milestone J"
+    },
+    {
+      "id": "B5",
+      "case": "Re-import same source \u2192 no dup external-ref entities",
+      "status": "PARTIAL",
+      "note": "Version uniqueness blocks dup scope; entities lacked external_ref in v1 import"
+    },
+    {
+      "id": "B6",
+      "case": "Completeness vs source JSON",
+      "status": "PASS",
+      "note": "vs CSV: 319/319 targets"
+    },
+    {
+      "id": "B7",
+      "case": "Source update preserves personal knowledge",
+      "status": "NOT_IMPLEMENTED",
+      "note": "Sync v1 explicit update path not exercised"
+    },
+    {
+      "id": "B8",
+      "case": "Interrupted import resume",
+      "status": "NOT_IMPLEMENTED"
+    },
+    {
+      "id": "B9",
+      "case": "Benchmark prep vs commit durations",
+      "status": "PARTIAL",
+      "note": "Wall-clock probe only; see performance section"
+    },
+    {
+      "id": "B10",
+      "case": "Parallel client fan-out backpressure",
+      "status": "NOT_RETEST_THIS_PASS",
+      "note": "Milestone J"
+    },
+    {
+      "id": "W1",
+      "case": "Worker kill mid-prepare/commit",
+      "status": "NOT_RETEST_THIS_PASS"
+    },
+    {
+      "id": "W2",
+      "case": "Abandoned job / lease expiry",
+      "status": "NOT_RETEST_THIS_PASS"
+    },
+    {
+      "id": "W3",
+      "case": "Concurrent commit same plan",
+      "status": "PASS",
+      "note": "test_mutation_plan concurrent commit"
+    },
+    {
+      "id": "N1",
+      "case": "Commit \u21d2 notification same txn",
+      "status": "NOT_RETEST_THIS_PASS",
+      "note": "Milestone J notification path"
+    },
+    {
+      "id": "MERGE_REJECT",
+      "case": "Unsafe Learning merge rejected",
+      "status": "PASS",
+      "note": "C10 / EntityService Learning FK check"
+    },
+    {
+      "id": "MERGE_PRESERVE",
+      "case": "History-preserving Learning merge",
+      "status": "NOT_IMPLEMENTED",
+      "note": "Explicit reject only; no reassignment strategy yet"
+    }
+  ],
+  "pca_concept_instances": 0,
+  "limitations": [
+    "Bulk import still lacks external_ref + full description coverage (sample enriched only).",
+    "Heuristic reclassification is clone remediation, not a durable sync pipeline.",
+    "Case studies not represented in CSV Learning import.",
+    "History-preserving entity merge for LearningItems not implemented (reject-only).",
+    "B3/B4/B7/B8/B10/W1/W2/N1 not re-executed this pass.",
+    "Full pytest suite may show unrelated flakes from committed concurrent test data."
+  ],
+  "remaining_for_l_close": [
+    "Durable import path with Concept/Skill/LearningObjective + provenance",
+    "External refs for catalog idempotency (B5 fully)",
+    "Optional: history-preserving Learning merge strategy",
+    "Re-run or waive B/W/N gaps explicitly for M"
+  ],
+  "recommendation": "Do not close Milestone L yet. Ontology generalization applied on clone and Document-placeholder finding remediated, but semantic quality for the full 319-target set and durable sync provenance remain incomplete."
+}

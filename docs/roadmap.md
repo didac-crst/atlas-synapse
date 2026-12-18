@@ -158,7 +158,7 @@ until Milestone M cutover.
 | **I** | Universal mutation lifecycle (prepare / commit / AssumptionSet) | Implemented on `next` — [ADR-012](adr/ADR-012-universal-prepare-commit.md) |
 | **J** | Durable operations, single worker, notifications inbox | Implemented on `next` — [ADR-013](adr/ADR-013-operations-and-notifications.md) |
 | **K** | TimeEvents (N:N, min 1 association) | Implemented on `feature/time-events` — [ADR-014](adr/ADR-014-ulkm-vs-operational-tables.md) |
-| **L** | Learning six-table domain (PCA pilot; sync v1) | Impl + clone validation ([validation/milestone-l-validation.md](validation/milestone-l-validation.md)); L **OPEN** (ontology instances); **NO-GO prod** |
+| **L** | Learning six-table domain (PCA pilot; sync v1) | Clone ontology generalized; Document-placeholder import remediated; L **OPEN** ([validation/milestone-l-final-validation.md](validation/milestone-l-final-validation.md)); **NO-GO prod** |
 | **M** | Integrated validation + production cutover | Planned — [next-cutover.md](next-cutover.md) |
 
 Suggested feature branches (merge into `next`, not `main`):
