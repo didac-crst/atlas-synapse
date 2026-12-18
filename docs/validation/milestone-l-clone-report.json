@@ -1,0 +1,335 @@
+{
+  "generated_at": "2026-12-18T21:34:19.643029+00:00",
+  "database": "atlas_synapse_learning_clone",
+  "production_touched": false,
+  "before": {
+    "entity": 1334,
+    "statement": 6017,
+    "time_event": 0,
+    "learning_scope": 0,
+    "learning_scope_node": 0,
+    "learning_enrollment": 0,
+    "learning_item": 0,
+    "learning_assessment": 0,
+    "learning_assessment_result": 0,
+    "alembic": "l1a2b3c4d5e6"
+  },
+  "ontology": {
+    "class_counts": [
+      {
+        "key": "Observation",
+        "entities": 286
+      },
+      {
+        "key": "Claim",
+        "entities": 279
+      },
+      {
+        "key": "Thing",
+        "entities": 266
+      },
+      {
+        "key": "Event",
+        "entities": 83
+      },
+      {
+        "key": "System",
+        "entities": 59
+      },
+      {
+        "key": "MedicalEvent",
+        "entities": 53
+      },
+      {
+        "key": "Decision",
+        "entities": 45
+      },
+      {
+        "key": "Document",
+        "entities": 42
+      },
+      {
+        "key": "Role",
+        "entities": 27
+      },
+      {
+        "key": "Goal",
+        "entities": 25
+      },
+      {
+        "key": "Organization",
+        "entities": 24
+      },
+      {
+        "key": "Preference",
+        "entities": 21
+      },
+      {
+        "key": "Person",
+        "entities": 20
+      },
+      {
+        "key": "Skill",
+        "entities": 20
+      },
+      {
+        "key": "Activity",
+        "entities": 19
+      },
+      {
+        "key": "Place",
+        "entities": 16
+      },
+      {
+        "key": "Value",
+        "entities": 14
+      },
+      {
+        "key": "Project",
+        "entities": 11
+      },
+      {
+        "key": "RelationshipContext",
+        "entities": 8
+      },
+      {
+        "key": "Employment",
+        "entities": 5
+      },
+      {
+        "key": "PhysicalAsset",
+        "entities": 4
+      },
+      {
+        "key": "Residence",
+        "entities": 3
+      },
+      {
+        "key": "Domain",
+        "entities": 2
+      },
+      {
+        "key": "Constraint",
+        "entities": 1
+      },
+      {
+        "key": "RecognitionEvent",
+        "entities": 1
+      },
+      {
+        "key": "Agent",
+        "entities": 0
+      },
+      {
+        "key": "Asset",
+        "entities": 0
+      },
+      {
+        "key": "CurriculumSection",
+        "entities": 0
+      },
+      {
+        "key": "DigitalAsset",
+        "entities": 0
+      },
+      {
+        "key": "ExperimentRun",
+        "entities": 0
+      },
+      {
+        "key": "MoveEvent",
+        "entities": 0
+      },
+      {
+        "key": "PCAConcept",
+        "entities": 0
+      },
+      {
+        "key": "ProjectParticipation",
+        "entities": 0
+      }
+    ],
+    "predicate_keys": [
+      "aboutEntity",
+      "actor",
+      "authoredBy",
+      "claimDerivation",
+      "claimObject",
+      "claimObjectString",
+      "claimPolarity",
+      "claimPredicateKey",
+      "claimStatus",
+      "claimSubject",
+      "claimText",
+      "containsConcept",
+      "containsSection",
+      "coversConcept",
+      "dependsOn",
+      "deployedOn",
+      "description",
+      "employedBy",
+      "endedAt",
+      "epistemicKind",
+      "expiresAt",
+      "hasConstraint",
+      "hasGoal",
+      "hasParticipant",
+      "hasPreference",
+      "hasRecipient",
+      "hasRecognisedWork",
+      "hasRecommender",
+      "hasSkill",
+      "holdsRegistrationRights",
+      "holdsRole",
+      "holdsValue",
+      "locatedAt",
+      "makesClaim",
+      "mapsToPCAConcept",
+      "name",
+      "numericValue",
+      "observationOf",
+      "observationType",
+      "occurredAt",
+      "owns",
+      "parentOf",
+      "publicationContext",
+      "registeredThrough",
+      "relatedTo",
+      "reportsTo",
+      "roleAt",
+      "smokeStudiedAt14b47f1f",
+      "source",
+      "spouseOf",
+      "startedAt",
+      "studiedAt",
+      "targetDate",
+      "unit"
+    ],
+    "pca_related_classes": [
+      {
+        "key": "CurriculumSection",
+        "entities": 0
+      },
+      {
+        "key": "PCAConcept",
+        "entities": 0
+      }
+    ],
+    "notes": "No PCAConcept class in this dump snapshot; Learning import builds Document-typed curriculum/target identities with external-style keys in canonical names. UUID-preserving reclassification remains N/A until PCAConcept instances exist."
+  },
+  "pca_import": {
+    "curriculum_entity_id": "6ee766d7-9bbf-4ac9-bd63-94f170d4b6bf",
+    "scope_id": "8cd1b597-321e-49a5-aa59-3d30b1a0ed5a",
+    "source_rows": 319,
+    "chapters": 34,
+    "unique_concepts": 319,
+    "tree_nodes": 354,
+    "target_nodes": 319,
+    "publication_status": "published",
+    "reimport_duplicate_blocked": true,
+    "completeness": {
+      "csv_chapters": 34,
+      "imported_chapter_groups": 34,
+      "csv_unique_concepts": 319,
+      "imported_targets": 319,
+      "match": true
+    },
+    "elapsed_s": 211.343
+  },
+  "k8s_import": {
+    "curriculum_entity_id": "6a41b47c-9a67-4faf-9c1f-1c7c3dffc7f4",
+    "scope_id": "51a66492-49d4-4546-bad2-a183cb9327f5",
+    "shared_targets": [
+      "c5bbe4e4-6f21-46ca-b565-950ac5b5ee5e",
+      "69e91e72-3f5c-4e66-a2a2-c4c1e9392258",
+      "2a874519-da29-478c-8d4a-bd5936b22012",
+      "91c7b6dd-cac0-4959-a8fd-db88fe02ac11",
+      "4b605c10-be0d-4575-af52-a7df1b79f4e2"
+    ],
+    "required_mastery": "0.9"
+  },
+  "dogfood": {
+    "learner_entity_id": "9e60e4fa-1806-4d6c-905d-a3b9e06420ab",
+    "pca_enrollment_id": "268f2b02-1848-4c89-8c61-1d86dd7007e2",
+    "migrated_enrollment_id": "f3c91160-042f-4ab6-9df6-29e76f0ef1a1",
+    "personal_target_id": "6d477acc-cf69-48df-a657-b4bf1db3a9c1",
+    "multi_target_assessment_id": "c8d00447-5fc4-47ee-abb4-f52fb123c0ce",
+    "correction_result_id": "d9139660-056e-406d-8b11-a545ea47e085",
+    "item0_current_mastery": "0.8500",
+    "item1_current_mastery": "0.0000",
+    "item1_is_zero_not_unknown": true,
+    "as_known_at_after_second": {
+      "learning_item_id": "d446c7dd-530c-420d-8427-4d17f2c49b53",
+      "mastery": "0.60000",
+      "current_mastery": "0.8500",
+      "mode": "as_known_at"
+    },
+    "retrospective": {
+      "learning_item_id": "d446c7dd-530c-420d-8427-4d17f2c49b53",
+      "mastery": "0.85000",
+      "current_mastery": "0.8500",
+      "mode": "retrospective"
+    },
+    "progress": {
+      "enrollment_id": "268f2b02-1848-4c89-8c61-1d86dd7007e2",
+      "scope_id": "8cd1b597-321e-49a5-aa59-3d30b1a0ed5a",
+      "completion_ratio": "0.003134796238244514106583072100",
+      "ready": true
+    },
+    "cloned_scope_id": "122c3152-1ede-4523-9b38-16255692a000",
+    "k8s_enrolled": true,
+    "k8s_enroll_error": null,
+    "shared_item_count": 2
+  },
+  "mcp": {
+    "list_learning_scopes_ok": true,
+    "scope_count": 3,
+    "tree_node_count": 354,
+    "list_items_ok": false,
+    "item_count": 0,
+    "sample_scope": {
+      "scope_id": "122c3152-1ede-4523-9b38-16255692a000",
+      "curriculum_entity_id": "6ee766d7-9bbf-4ac9-bd63-94f170d4b6bf",
+      "version": "pca-v2-draft",
+      "publication_status": "published",
+      "readiness_policy_version": "v1",
+      "published_at": "2026-12-18T21:37:53.758157Z"
+    }
+  },
+  "after": {
+    "entity": 1657,
+    "statement": 6017,
+    "time_event": 0,
+    "learning_scope": 3,
+    "learning_scope_node": 714,
+    "learning_enrollment": 3,
+    "learning_item": 3,
+    "learning_assessment": 3,
+    "learning_assessment_result": 4,
+    "alembic": "l1a2b3c4d5e6"
+  },
+  "deltas": {
+    "entity": 323,
+    "statement": 0,
+    "time_event": 0,
+    "learning_scope": 3,
+    "learning_scope_node": 714,
+    "learning_enrollment": 3,
+    "learning_item": 3,
+    "learning_assessment": 3,
+    "learning_assessment_result": 4
+  },
+  "limitations": [
+    "Dump has no PCAConcept class instances; ontology reclassification N/A on this snapshot.",
+    "PCA import built from gcp-pca CSV catalog (chapters \u00d7 source_prompt concepts), not ULKM contains* edges.",
+    "Learning MCP tools are on ADVANCED surface; agent surface unchanged.",
+    "Entity merge Learning reassignment strategy still explicit-reject only (no auto-merge of items)."
+  ],
+  "milestone_m_blockers": [
+    "Production cutover authorization",
+    "UUID-preserving ontology generalization when PCAConcept data exists",
+    "Production migration of Learning schema",
+    "Full B1\u2013B10 / W1\u2013W3 / N1 PCA benchmark suite on Learning path"
+  ],
+  "status": "VALIDATION_COMPLETE_CLONE_ONLY"
+}

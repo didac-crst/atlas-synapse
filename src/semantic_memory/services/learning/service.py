@@ -19,6 +19,7 @@ from semantic_memory.schemas.execution_plans import PlanAssumption, PlanOp
 from semantic_memory.schemas.learning import (
     AssessmentResultInput,
     CloneLearningScopeRequest,
+    CloseLearningEnrollmentRequest,
     CorrectLearningAssessmentResultRequest,
     CurriculumProgressView,
     EnrollLearningScopeRequest,
@@ -393,6 +394,51 @@ class LearningService:
             intent={"op": "enroll_learning_scope", "enrollment_id": str(enrollment_id)},
         )
         return self._enrollment_view(self._repo.get_enrollment(enrollment_id))  # type: ignore[arg-type]
+
+    def close_enrollment(
+        self, request: CloseLearningEnrollmentRequest
+    ) -> LearningEnrollmentView:
+        actor = self._actors.require_active_actor(request.actor_key)
+        self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
+        enrollment = self._repo.get_enrollment(request.enrollment_id)
+        if enrollment is None:
+            raise ValidationFailedError(
+                "Unknown enrollment",
+                details={"enrollment_id": str(request.enrollment_id)},
+            )
+        self._require_learner_access(actor, enrollment.learner_entity_id)
+        if enrollment.status != "active" and request.status != "paused":
+            # Allow abandon/complete from paused; block double-close of terminal.
+            if enrollment.status in {"completed", "abandoned"}:
+                return self._enrollment_view(enrollment)
+        now = datetime.now(UTC)
+        actions = [
+            {
+                "type": "close_enrollment",
+                "enrollment_id": str(enrollment.id),
+                "status": request.status,
+                "completed_at": (
+                    now.isoformat()
+                    if request.status in {"completed", "abandoned"}
+                    else None
+                ),
+            }
+        ]
+        self._submit(
+            actor_key=request.actor_key,
+            request_id=request.request_id,
+            idempotency_key=request.idempotency_key,
+            trace_id=request.trace_id,
+            actions=actions,
+            assumptions=[entity_active_assumption(enrollment.learner_entity_id)],
+            client_id_map={"enrollment": enrollment.id},
+            intent={
+                "op": "close_learning_enrollment",
+                "enrollment_id": str(enrollment.id),
+                "status": request.status,
+            },
+        )
+        return self._enrollment_view(self._repo.get_enrollment(enrollment.id))  # type: ignore[arg-type]
 
     def migrate_enrollment(
         self, request: MigrateLearningEnrollmentRequest

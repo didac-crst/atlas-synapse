@@ -499,9 +499,10 @@ match, item version tokens, evidence-set fingerprint for replay, authorization.
 - [x] Full-history mastery replay (order-independent)  
 - [x] Prepare/commit ops + AssumptionSet  
 - [x] MCP + HTTP authoring + consumption  
-- [ ] Ontology seed/generalization on **test/clone only**  
-- [x] Tests C1–C28 (as applicable: C4–C5, C7, C17–C22, C25–C28 + core unit)  
+- [ ] Ontology seed/generalization on **test/clone only** (classes present, **0 PCAConcept instances** in dump — reclassify when data exists)  
+- [x] Tests C1–C28 (full matrix reported; C3 N/A) — see [validation/milestone-l-validation.md](validation/milestone-l-validation.md)  
 - [x] Personal authz (`learner:{entity_id}` / admin)  
 - [x] Production untouched  
+- [x] Clone restore + PCA/K8s import dogfood (isolated DB only)
 
-**Implemented on `feature/learning` → merge to `next`. NO-GO for production.**
+**L remains OPEN pending ontology instance migration + M gates. NO-GO for production.**

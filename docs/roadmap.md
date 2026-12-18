@@ -158,7 +158,7 @@ until Milestone M cutover.
 | **I** | Universal mutation lifecycle (prepare / commit / AssumptionSet) | Implemented on `next` — [ADR-012](adr/ADR-012-universal-prepare-commit.md) |
 | **J** | Durable operations, single worker, notifications inbox | Implemented on `next` — [ADR-013](adr/ADR-013-operations-and-notifications.md) |
 | **K** | TimeEvents (N:N, min 1 association) | Implemented on `feature/time-events` — [ADR-014](adr/ADR-014-ulkm-vs-operational-tables.md) |
-| **L** | Learning six-table domain (PCA pilot; sync v1) | Implemented on `feature/learning` (merge to `next`); [next-learning.md](next-learning.md) — ontology/PCA clone still open; **NO-GO prod** |
+| **L** | Learning six-table domain (PCA pilot; sync v1) | Impl + clone validation ([validation/milestone-l-validation.md](validation/milestone-l-validation.md)); L **OPEN** (ontology instances); **NO-GO prod** |
 | **M** | Integrated validation + production cutover | Planned — [next-cutover.md](next-cutover.md) |
 
 Suggested feature branches (merge into `next`, not `main`):
@@ -186,7 +186,7 @@ Optional UI / advanced retrieval remain demand-driven as before.
 - Milestone I: universal mutation lifecycle — Implemented (`next`).
 - Milestone J: durable operations and notifications — Implemented (`next`).
 - Milestone K: TimeEvents (N:N, ≥1 association) — Implemented (`feature/time-events` → `next`).
-- Milestone L: Learning (six-table functional domain) — Implemented (`feature/learning` → `next`); ontology/PCA clone + Milestone M still open; NO-GO prod.
+- Milestone L: Learning — Implemented + clone validation; remains OPEN (PCAConcept instance reclass); Milestone M still open; NO-GO prod.
 - Milestone M: integrated validation and production cutover — Planned.
 
 ## Stop conditions

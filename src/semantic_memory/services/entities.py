@@ -422,6 +422,17 @@ class EntityService:
                 },
                 request_id=str(request.request_id),
             )
+        learning_refs = self._learning_dependency_counts(request.source_entity_id)
+        if any(learning_refs.values()):
+            raise ValidationFailedError(
+                "Entity has Learning dependencies; resolve LearningItems / "
+                "scope targets / enrollments before merge (RESTRICT)",
+                details={
+                    "entity_id": str(request.source_entity_id),
+                    "learning": learning_refs,
+                },
+                request_id=str(request.request_id),
+            )
         self._entities.acquire_merge_locks(
             entity_ids=[request.source_entity_id, request.target_entity_id]
         )
@@ -482,6 +493,52 @@ class EntityService:
             target=self._to_entity_response(target),
             request_id=request.request_id,
         )
+
+    def _learning_dependency_counts(self, entity_id) -> dict[str, int]:
+        """Count Learning FK references that block unsafe entity merge."""
+        from sqlalchemy import func, or_, select
+
+        from semantic_memory.models.learning import (
+            LearningEnrollment,
+            LearningItem,
+            LearningScope,
+            LearningScopeNode,
+        )
+
+        session = self._session
+        as_learner_item = session.scalar(
+            select(func.count()).select_from(LearningItem).where(
+                LearningItem.learner_entity_id == entity_id
+            )
+        ) or 0
+        as_target_item = session.scalar(
+            select(func.count()).select_from(LearningItem).where(
+                LearningItem.target_entity_id == entity_id
+            )
+        ) or 0
+        as_scope_target = session.scalar(
+            select(func.count()).select_from(LearningScopeNode).where(
+                LearningScopeNode.target_entity_id == entity_id
+            )
+        ) or 0
+        as_curriculum = session.scalar(
+            select(func.count()).select_from(LearningScope).where(
+                LearningScope.curriculum_entity_id == entity_id
+            )
+        ) or 0
+        as_enrollment_learner = session.scalar(
+            select(func.count()).select_from(LearningEnrollment).where(
+                LearningEnrollment.learner_entity_id == entity_id
+            )
+        ) or 0
+        _ = or_  # reserved for future combined checks
+        return {
+            "learning_item_as_learner": int(as_learner_item),
+            "learning_item_as_target": int(as_target_item),
+            "learning_scope_node_target": int(as_scope_target),
+            "learning_scope_curriculum": int(as_curriculum),
+            "learning_enrollment_learner": int(as_enrollment_learner),
+        }
 
     def _create_entity_body(
         self,

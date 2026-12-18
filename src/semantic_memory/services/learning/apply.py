@@ -33,7 +33,21 @@ class LearningApplyEngine:
             "assessment_ids": [],
             "result_ids": [],
         }
-        for action in payload.get("actions") or []:
+        actions = list(payload.get("actions") or [])
+        # Lock existing items in deterministic id order to avoid concurrent deadlocks.
+        lock_ids = sorted(
+            {
+                uuid.UUID(str(action["learning_item_id"]))
+                for action in actions
+                if action.get("type") == "set_item_mastery"
+                and action.get("learning_item_id")
+            },
+            key=str,
+        )
+        for item_id in lock_ids:
+            self._repo.lock_item(item_id)
+
+        for action in actions:
             action_type = str(action["type"])
             if action_type == "upsert_scope":
                 row = self._repo.upsert_scope_row(**_scope_kwargs(action["row"]))

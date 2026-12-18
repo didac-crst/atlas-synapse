@@ -78,6 +78,11 @@ class MigrateLearningEnrollmentRequest(MutationEnvelope):
     close_status: Literal["completed", "abandoned"] = "completed"
 
 
+class CloseLearningEnrollmentRequest(MutationEnvelope):
+    enrollment_id: uuid.UUID
+    status: Literal["completed", "abandoned", "paused"] = "abandoned"
+
+
 class UpsertLearningItemRequest(MutationEnvelope):
     learner_entity_id: uuid.UUID
     target_entity_id: uuid.UUID
