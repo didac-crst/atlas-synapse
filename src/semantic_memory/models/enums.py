@@ -405,6 +405,7 @@ class PlanOpType(StrEnum):
     ASSERT_STATEMENT = "assert_statement"
     UPSERT_TIME_EVENT = "upsert_time_event"
     DELETE_TIME_EVENT = "delete_time_event"
+    LEARNING_APPLY = "learning_apply"
 
 
 class AssumptionKind(StrEnum):
@@ -415,6 +416,9 @@ class AssumptionKind(StrEnum):
     ONTOLOGY_PREDICATE = "ontology_predicate"
     TIME_EVENT_EXISTS = "time_event_exists"
     TIME_EVENT_UNCHANGED = "time_event_unchanged"
+    LEARNING_SCOPE_UNCHANGED = "learning_scope_unchanged"
+    LEARNING_ITEM_UNCHANGED = "learning_item_unchanged"
+    LEARNING_RESULT_UNSUPERSEDED = "learning_result_unsuperseded"
 
 
 class TimeEventPrecision(StrEnum):

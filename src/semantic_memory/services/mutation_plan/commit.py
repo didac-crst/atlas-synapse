@@ -95,6 +95,7 @@ class CommitEngine:
         created_statement_ids: list[str] = []
         upserted_time_event_ids: list[str] = []
         deleted_time_event_ids: list[str] = []
+        learning_apply_result: dict[str, Any] = {}
         try:
             with self._session.begin_nested():
                 for index, raw_op in enumerate(plan.ops_json):
@@ -115,6 +116,14 @@ class CommitEngine:
                     elif op.op_type == PlanOpType.DELETE_TIME_EVENT:
                         time_event_id = self._apply_delete_time_event(op.payload)
                         deleted_time_event_ids.append(str(time_event_id))
+                    elif op.op_type == PlanOpType.LEARNING_APPLY:
+                        from semantic_memory.services.learning.apply import (
+                            LearningApplyEngine,
+                        )
+
+                        learning_apply_result = LearningApplyEngine(self._session).apply(
+                            op.payload
+                        )
                     else:
                         raise ValidationFailedError(
                             f"Unsupported plan op: {op.op_type}",
@@ -145,6 +154,7 @@ class CommitEngine:
                 "created_statement_ids": [],
                 "upserted_time_event_ids": [],
                 "deleted_time_event_ids": [],
+                "learning_apply": {},
                 "rolled_back": True,
             }
             self._session.flush()
@@ -161,6 +171,7 @@ class CommitEngine:
             "created_statement_ids": created_statement_ids,
             "upserted_time_event_ids": upserted_time_event_ids,
             "deleted_time_event_ids": deleted_time_event_ids,
+            "learning_apply": learning_apply_result,
         }
         self._session.flush()
         return plan

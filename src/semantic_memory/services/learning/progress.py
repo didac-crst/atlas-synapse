@@ -1,0 +1,88 @@
+"""Calculated curriculum completion / readiness (not stored mastery)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal
+from uuid import UUID
+
+
+@dataclass(frozen=True)
+class AssessableNode:
+    node_id: UUID
+    target_entity_id: UUID
+    weight: Decimal
+    required_mastery: Decimal | None
+    mandatory: bool
+    required_assessment_level: str | None
+
+
+@dataclass(frozen=True)
+class AggregatedTarget:
+    target_entity_id: UUID
+    weight: Decimal
+    required_mastery: Decimal | None
+    mandatory: bool
+    required_assessment_level: str | None
+
+
+def aggregate_duplicate_targets(
+    nodes: list[AssessableNode], *, weight_mode: str = "sum"
+) -> list[AggregatedTarget]:
+    by_target: dict[UUID, list[AssessableNode]] = {}
+    for node in nodes:
+        by_target.setdefault(node.target_entity_id, []).append(node)
+    out: list[AggregatedTarget] = []
+    for target_id, group in by_target.items():
+        weights = [n.weight if n.weight is not None else Decimal("1") for n in group]
+        weight = max(weights) if weight_mode == "max" else sum(weights, Decimal("0"))
+        reqs = [n.required_mastery for n in group if n.required_mastery is not None]
+        levels = [n.required_assessment_level for n in group if n.required_assessment_level]
+        out.append(
+            AggregatedTarget(
+                target_entity_id=target_id,
+                weight=weight,
+                required_mastery=max(reqs) if reqs else None,
+                mandatory=any(n.mandatory for n in group),
+                required_assessment_level=max(levels) if levels else None,
+            )
+        )
+    return out
+
+
+def completion_ratio(
+    targets: list[AggregatedTarget],
+    mastery_by_target: dict[UUID, Decimal | None],
+) -> Decimal:
+    total = sum((t.weight for t in targets), Decimal("0"))
+    if total <= 0:
+        return Decimal("0")
+    earned = Decimal("0")
+    for target in targets:
+        mastery = mastery_by_target.get(target.target_entity_id)
+        if mastery is None:
+            continue
+        if target.required_mastery is not None and mastery < target.required_mastery:
+            continue
+        if target.required_mastery is None and mastery < Decimal("1"):
+            # Without threshold, count partial weight by mastery
+            earned += target.weight * mastery
+        else:
+            earned += target.weight
+    return earned / total
+
+
+def readiness(
+    targets: list[AggregatedTarget],
+    mastery_by_target: dict[UUID, Decimal | None],
+) -> bool:
+    for target in targets:
+        if not target.mandatory:
+            continue
+        mastery = mastery_by_target.get(target.target_entity_id)
+        if mastery is None:
+            return False
+        threshold = target.required_mastery if target.required_mastery is not None else Decimal("1")
+        if mastery < threshold:
+            return False
+    return True

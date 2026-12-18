@@ -97,6 +97,14 @@ from semantic_memory.models.ontology import (
 from semantic_memory.models.execution_plans import ExecutionPlan
 from semantic_memory.models.notifications import Notification
 from semantic_memory.models.time_events import TimeEvent, TimeEventEntity
+from semantic_memory.models.learning import (
+    LearningAssessment,
+    LearningAssessmentResult,
+    LearningEnrollment,
+    LearningItem,
+    LearningScope,
+    LearningScopeNode,
+)
 from semantic_memory.models.operations import (
     Actor,
     IdempotencyRecord,
@@ -202,6 +210,12 @@ __all__ = [
     "TimeEvent",
     "TimeEventEntity",
     "TimeEventPrecision",
+    "LearningAssessment",
+    "LearningAssessmentResult",
+    "LearningEnrollment",
+    "LearningItem",
+    "LearningScope",
+    "LearningScopeNode",
     "ProposalStatus",
     "ProposalType",
     "QualityRouteOutcome",

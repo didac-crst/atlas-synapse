@@ -75,12 +75,18 @@ def test_fresh_database_migrates_from_zero(alembic_cfg: Config) -> None:
         "knowledge_ingestion_effect",
         "time_event",
         "time_event_entity",
+        "learning_scope",
+        "learning_scope_node",
+        "learning_enrollment",
+        "learning_item",
+        "learning_assessment",
+        "learning_assessment_result",
     }
     assert required_tables.issubset(set(inspector.get_table_names()))
 
     with engine.connect() as conn:
         version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert version == "k1a2b3c4d5e6"
+        assert version == "l1a2b3c4d5e6"
         class_count = conn.execute(
             text(
                 "SELECT COUNT(*) FROM ontology_class c "

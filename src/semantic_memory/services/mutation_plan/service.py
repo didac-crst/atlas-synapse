@@ -111,6 +111,74 @@ class MutationPlanService:
             )
         return self._to_view(plan)
 
+    def submit_prepared(
+        self,
+        *,
+        actor_key: str,
+        request_id: uuid.UUID,
+        idempotency_key: str,
+        ops: list[PlanOp],
+        assumptions: list[PlanAssumption],
+        client_id_map: dict[str, uuid.UUID],
+        intent_json: dict,
+        commit_policy: CommitPolicy = CommitPolicy.AUTO,
+        trace_id: str | None = None,
+        durable: bool = True,
+    ) -> ExecutionPlanView:
+        """Accept domain-prepared ops (Learning) and auto-commit when READY."""
+        from semantic_memory.services.mutation_plan.assumptions import (
+            assumption_hash,
+            dedupe_assumptions,
+        )
+
+        actor = self._actors.require_active_actor(actor_key)
+        self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
+        _ = trace_id
+        _ = durable
+
+        existing = self._session.scalar(
+            select(ExecutionPlan).where(
+                ExecutionPlan.actor_id == actor.id,
+                ExecutionPlan.idempotency_key == idempotency_key,
+            )
+        )
+        if existing is not None:
+            stored = existing.intent_json or {}
+            if json.dumps(stored, sort_keys=True, default=str) != json.dumps(
+                intent_json, sort_keys=True, default=str
+            ):
+                raise IdempotencyKeyReusedError(
+                    "Idempotency key reused with a different prepare payload",
+                    details={
+                        "idempotency_key": idempotency_key,
+                        "plan_id": str(existing.id),
+                    },
+                )
+            return self._to_view(existing)
+
+        assumptions = dedupe_assumptions(assumptions)
+        plan = ExecutionPlan(
+            actor_id=actor.id,
+            recipient_actor_id=actor.id,
+            request_id=request_id,
+            idempotency_key=idempotency_key,
+            status=ExecutionPlanStatus.READY.value,
+            execution_mode=ExecutionMode.SYNC.value,
+            commit_policy=commit_policy.value,
+            ops_json=[op.model_dump(mode="json") for op in ops],
+            assumptions_json=[a.model_dump(mode="json") for a in assumptions],
+            assumption_hash=assumption_hash(assumptions),
+            client_id_map_json={k: str(v) for k, v in client_id_map.items()},
+            blockers_json=[],
+            intent_json=intent_json,
+        )
+        self._session.add(plan)
+        self._session.flush()
+        if commit_policy == CommitPolicy.AUTO:
+            plan = self._commit.commit(plan, actor_id=actor.id)
+            self._emit_terminal_notification(plan)
+        return self._to_view(plan)
+
     def commit(self, request: CommitPlanRequest) -> ExecutionPlanView:
         actor = self._actors.require_active_actor(request.actor_key)
         plan = self._session.get(ExecutionPlan, request.plan_id)

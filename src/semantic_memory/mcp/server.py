@@ -25,6 +25,7 @@ from semantic_memory.mcp.tools import (
     OperationsMCPTools,
     RetrievalMCPTools,
     StatementMCPTools,
+    LearningMCPTools,
     TimeEventsMCPTools,
 )
 from semantic_memory.schemas.execution_plans import (
@@ -510,6 +511,118 @@ def build_all_mcp_tools() -> list[ToolSpec]:
             lambda session, payload: TimeEventsMCPTools(session).delete_time_event(payload),
             request_model=DeleteTimeEventRequest,
             surface=McpToolSurface.AGENT,
+        ),
+        _payload_tool(
+            "create_learning_scope",
+            "Create a draft Learning curriculum scope version.",
+            lambda session, payload: LearningMCPTools(session).create_learning_scope(payload),
+            surface=McpToolSurface.ADVANCED,
+        ),
+        _payload_tool(
+            "upsert_learning_scope_node",
+            "Upsert a draft Learning scope tree node (serialized per scope).",
+            lambda session, payload: LearningMCPTools(session).upsert_learning_scope_node(
+                payload
+            ),
+            surface=McpToolSurface.ADVANCED,
+        ),
+        _payload_tool(
+            "publish_learning_scope",
+            "Validate and publish a Learning scope (immutable thereafter).",
+            lambda session, payload: LearningMCPTools(session).publish_learning_scope(payload),
+            surface=McpToolSurface.ADVANCED,
+        ),
+        _payload_tool(
+            "clone_learning_scope_version",
+            "Clone a Learning scope into a new draft version.",
+            lambda session, payload: LearningMCPTools(session).clone_learning_scope_version(
+                payload
+            ),
+            surface=McpToolSurface.ADVANCED,
+        ),
+        _payload_tool(
+            "list_learning_scopes",
+            "List Learning scopes, optionally filtered by curriculum entity.",
+            lambda session, payload: LearningMCPTools(session).list_learning_scopes(payload),
+            surface=McpToolSurface.ADVANCED,
+        ),
+        _payload_tool(
+            "get_learning_scope_tree",
+            "Get a Learning scope and its tree nodes.",
+            lambda session, payload: LearningMCPTools(session).get_learning_scope_tree(payload),
+            surface=McpToolSurface.ADVANCED,
+        ),
+        _payload_tool(
+            "enroll_learning_scope",
+            "Enroll a learner in a published Learning scope version.",
+            lambda session, payload: LearningMCPTools(session).enroll_learning_scope(payload),
+            surface=McpToolSurface.ADVANCED,
+        ),
+        _payload_tool(
+            "migrate_learning_enrollment",
+            "Close prior enrollment and create a new one for a newer scope version.",
+            lambda session, payload: LearningMCPTools(session).migrate_learning_enrollment(
+                payload
+            ),
+            surface=McpToolSurface.ADVANCED,
+        ),
+        _payload_tool(
+            "list_learning_enrollments",
+            "List Learning enrollments for a learner (learner-scoped authz).",
+            lambda session, payload: LearningMCPTools(session).list_learning_enrollments(
+                payload
+            ),
+            surface=McpToolSurface.ADVANCED,
+        ),
+        _payload_tool(
+            "upsert_learning_item",
+            "Upsert a personal LearningItem (mastery state) for a learner/target.",
+            lambda session, payload: LearningMCPTools(session).upsert_learning_item(payload),
+            surface=McpToolSurface.ADVANCED,
+        ),
+        _payload_tool(
+            "list_learning_items",
+            "List LearningItems for a learner (learner-scoped authz).",
+            lambda session, payload: LearningMCPTools(session).list_learning_items(payload),
+            surface=McpToolSurface.ADVANCED,
+        ),
+        _payload_tool(
+            "record_learning_assessment",
+            "Record an assessment session with results; mastery via full-history replay.",
+            lambda session, payload: LearningMCPTools(session).record_learning_assessment(
+                payload
+            ),
+            surface=McpToolSurface.ADVANCED,
+        ),
+        _payload_tool(
+            "correct_learning_assessment_result",
+            "Append a superseding correction; replays mastery retrospectively.",
+            lambda session, payload: LearningMCPTools(
+                session
+            ).correct_learning_assessment_result(payload),
+            surface=McpToolSurface.ADVANCED,
+        ),
+        _payload_tool(
+            "list_learning_assessments",
+            "List assessment history for a learner (learner-scoped authz).",
+            lambda session, payload: LearningMCPTools(session).list_learning_assessments(
+                payload
+            ),
+            surface=McpToolSurface.ADVANCED,
+        ),
+        _payload_tool(
+            "get_curriculum_progress",
+            "Calculated curriculum completion ratio and readiness for an enrollment.",
+            lambda session, payload: LearningMCPTools(session).get_curriculum_progress(payload),
+            surface=McpToolSurface.ADVANCED,
+        ),
+        _payload_tool(
+            "get_learning_mastery_as_of",
+            "Query mastery as-known-at (recorded) or retrospective (assessed) time.",
+            lambda session, payload: LearningMCPTools(session).get_learning_mastery_as_of(
+                payload
+            ),
+            surface=McpToolSurface.ADVANCED,
         ),
         _payload_tool(
             "search_memory",

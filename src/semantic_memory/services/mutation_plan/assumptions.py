@@ -7,6 +7,7 @@ import json
 import uuid
 from datetime import datetime
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from semantic_memory.models import EntityStatus, OntologyClass, OntologyPredicate
@@ -115,6 +116,55 @@ def verify_assumptions(session: Session, assumptions: list[PlanAssumption]) -> s
                     if current != str(expected):
                         return f"time_event_changed:{time_event_id}"
 
+        elif item.kind == AssumptionKind.LEARNING_SCOPE_UNCHANGED:
+            from semantic_memory.models.learning import LearningScope
+
+            scope_id = uuid.UUID(str(details["scope_id"]))
+            row = session.get(LearningScope, scope_id)
+            if row is None:
+                return f"learning_scope_missing:{scope_id}"
+            expected = details.get("updated_at")
+            if expected is not None:
+                try:
+                    expected_dt = datetime.fromisoformat(str(expected))
+                    if row.updated_at != expected_dt:
+                        return f"learning_scope_changed:{scope_id}"
+                except ValueError:
+                    if row.updated_at.isoformat() != str(expected):
+                        return f"learning_scope_changed:{scope_id}"
+
+        elif item.kind == AssumptionKind.LEARNING_ITEM_UNCHANGED:
+            from semantic_memory.models.learning import LearningItem
+
+            item_id = uuid.UUID(str(details["learning_item_id"]))
+            row = session.get(LearningItem, item_id)
+            if row is None:
+                return f"learning_item_missing:{item_id}"
+            expected = details.get("updated_at")
+            if expected is not None:
+                try:
+                    expected_dt = datetime.fromisoformat(str(expected))
+                    if row.updated_at != expected_dt:
+                        return f"learning_item_changed:{item_id}"
+                except ValueError:
+                    if row.updated_at.isoformat() != str(expected):
+                        return f"learning_item_changed:{item_id}"
+
+        elif item.kind == AssumptionKind.LEARNING_RESULT_UNSUPERSEDED:
+            from semantic_memory.models.learning import LearningAssessmentResult
+
+            result_id = uuid.UUID(str(details["result_id"]))
+            row = session.get(LearningAssessmentResult, result_id)
+            if row is None:
+                return f"learning_result_missing:{result_id}"
+            successor = session.scalar(
+                select(LearningAssessmentResult).where(
+                    LearningAssessmentResult.supersedes_result_id == result_id
+                )
+            )
+            if successor is not None:
+                return f"learning_result_already_superseded:{result_id}"
+
         else:
             return f"unknown_assumption_kind:{item.kind}"
 
@@ -199,6 +249,34 @@ def time_event_unchanged_assumption(
             "time_event_id": str(time_event_id),
             "updated_at": updated_at.isoformat(),
         },
+    )
+
+
+def learning_scope_unchanged_assumption(
+    scope_id: uuid.UUID, *, updated_at: datetime
+) -> PlanAssumption:
+    return PlanAssumption(
+        kind=AssumptionKind.LEARNING_SCOPE_UNCHANGED,
+        details={"scope_id": str(scope_id), "updated_at": updated_at.isoformat()},
+    )
+
+
+def learning_item_unchanged_assumption(
+    learning_item_id: uuid.UUID, *, updated_at: datetime
+) -> PlanAssumption:
+    return PlanAssumption(
+        kind=AssumptionKind.LEARNING_ITEM_UNCHANGED,
+        details={
+            "learning_item_id": str(learning_item_id),
+            "updated_at": updated_at.isoformat(),
+        },
+    )
+
+
+def learning_result_unsuperseded_assumption(result_id: uuid.UUID) -> PlanAssumption:
+    return PlanAssumption(
+        kind=AssumptionKind.LEARNING_RESULT_UNSUPERSEDED,
+        details={"result_id": str(result_id)},
     )
 
 

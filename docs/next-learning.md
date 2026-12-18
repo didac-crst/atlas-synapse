@@ -1,11 +1,11 @@
 # Milestone L — Learning domain (design lock)
 
-Status: **architecture locked** (2026-12-18). Schema implementation is
-**conditional** on acceptance of this review. Branch: `feature/learning` →
-`next`. **No production deploy / ontology mutation / DB migration until GO.**
+Status: **architecture locked**; mastery / integrity corrections applied
+2026-12-18 (conditional implementation GO). Branch: `feature/learning` →
+`next`. **No production deploy / ontology mutation / DB migration.**
 
 This document **supersedes** the earlier thin-`learning_item` / ULKM-Assessment
-sketch in prior `next-architecture.md` revisions.
+sketch and corrects the non–order-independent mastery sketch.
 
 Contract overview: [next-architecture.md](next-architecture.md).  
 ULKM vs functional tables: [ADR-014](adr/ADR-014-ulkm-vs-operational-tables.md).
@@ -48,6 +48,10 @@ mastery columns.
 | Organizational nodes | `target_entity_id` **NULL** allowed for structural groupings; **required** for assessable targets |
 | Uniqueness | `UNIQUE (learner_entity_id, target_entity_id)` on `learning_item` |
 | Hierarchy vs prerequisites | Distinct; tree ≠ must-learn-first |
+| Curriculum-specific prerequisites | **Deferred for v1** (no JSON FK refs; no 7th table). ULKM `requiresKnowledgeOf` for semantic prereqs only |
+| Mastery | Deterministic **full replay** of active evidence by assessment time — not incremental-from-stored |
+| Enrollment uniqueness | One row per `(learner, scope_version)`; ≤1 **active** per `(learner, curriculum)` |
+| Version migration | Close prior enrollment; create new — never overwrite `scope_id` |
 
 ---
 
@@ -124,7 +128,9 @@ erDiagram
     uuid id PK
     uuid learner_entity_id FK
     uuid evaluator_actor_id FK
+    uuid recorded_by_actor_id FK
     timestamptz assessed_at
+    timestamptz recorded_at
     text assessment_method
     jsonb evidence
     text evaluation_policy_version
@@ -138,12 +144,16 @@ erDiagram
     numeric score_nullable
     text difficulty_nullable
     text competence_level_nullable
-    numeric mastery_after_nullable
+    numeric mastery_after_at_recording_nullable
     text feedback_nullable
     jsonb evidence
     uuid supersedes_result_id FK_nullable
   }
 ```
+
+`mastery_after` on a result means **estimate at recording time** (as-known-when-recorded),
+not authoritative retrospective mastery. `current_mastery` is materialized from
+full replay of active evidence.
 
 **Logical join (not FK):** assessable `learning_scope_node.target_entity_id` =
 `learning_item.target_entity_id` for the same learner when computing curriculum
@@ -192,14 +202,30 @@ Fields are proposed; exact SQL types may be refined at implementation GO.
 - Cycle prevention: prepare-time DFS/path enum + DB trigger on parent change
 - Indexes: `(scope_id, parent_node_id, sort_order)`, `(target_entity_id)`
 
+### 4.1b Publication invariants (draft → published)
+
+At publish time (prepare-validated, then immutable):
+
+- Exactly **one root** (`parent_node_id IS NULL`)
+- No cycles; no disconnected branches (every node reachable from root)
+- ≥1 assessable target node
+- Entire tree + weights + thresholds + mandatory flags become immutable
+
+Concurrent structural edits on a draft scope: serialize with
+`SELECT … FOR UPDATE` on the scope row.
+
 ### 4.3 `learning_enrollment`
 
 - PK `id`
 - FK `learner_entity_id` → `entity` RESTRICT
-- FK `scope_id` → `learning_scope` RESTRICT (published scopes)
+- FK `scope_id` → `learning_scope` RESTRICT (**published** only)
 - `status` ∈ {`active`,`paused`,`completed`,`abandoned`,…}
-- UNIQUE optional soft: one **active** enrollment per `(learner, curriculum)` —
-  **open:** allow multiple versions concurrently or forbid (see §11)
+- `readiness_policy_version` text NOT NULL (pinned at enroll / migrate)
+- **UNIQUE (`learner_entity_id`, `scope_id`)** — one enrollment per scope version
+- Partial unique: at most one `status='active'` per
+  `(learner_entity_id, curriculum_entity_id)` (via scope join / exclusion)
+- **Migration:** close prior enrollment (`completed`/`abandoned`); **insert** new
+  enrollment for the new scope version — never UPDATE `scope_id` in place
 - Indexes: `(learner_entity_id, status)`, `(scope_id)`
 
 ### 4.4 `learning_item`
@@ -207,28 +233,35 @@ Fields are proposed; exact SQL types may be refined at implementation GO.
 - PK `id`
 - FK `learner_entity_id`, `target_entity_id` → `entity` RESTRICT
 - **UNIQUE (`learner_entity_id`, `target_entity_id`)**
-- `current_mastery` NULL = **unknown** (not zero)
+- `current_mastery` NULL = **unknown** (not zero); CHECK 0–1 when not null
 - `mastery_policy_version` text NOT NULL
+- `updated_at` concurrency token for prepare/commit
 - Indexes: `(learner_entity_id, next_review_at)`, `(target_entity_id)`
 
 ### 4.5 `learning_assessment`
 
 - PK `id`
 - FK `learner_entity_id` → `entity` RESTRICT
-- FK `evaluator_actor_id` → `actor` RESTRICT
-- `assessed_at`, `assessment_method`, `evidence` JSONB,
-  `evaluation_policy_version`
+- FK `evaluator_actor_id` → `actor` RESTRICT (who judged)
+- FK `recorded_by_actor_id` → `actor` RESTRICT (who wrote the record)
+- `assessed_at` — when competence was evaluated (effective time)
+- `recorded_at` — when AtlasSynapse received the evidence
+- `assessment_method`, `evidence` JSONB, `evaluation_policy_version`
+- **No ordinary hard delete**
 - Append-only under normal ops
 
 ### 4.6 `learning_assessment_result`
 
 - PK `id`
-- FK `assessment_id` → `learning_assessment` CASCADE
+- FK `assessment_id` → `learning_assessment` (**no ordinary delete**; restrict)
 - FK `learning_item_id` → `learning_item` RESTRICT
 - **CHECK / prepare:** assessment.learner = learning_item.learner
-- `score` (observed), `mastery_after` (estimated), feedback, evidence JSONB
-- Optional `supersedes_result_id` → self (correction chain)
-- Indexes: `(learning_item_id, assessed via join)`, `(assessment_id)`
+- `score` observed in **[0,1]** (CHECK); NULL allowed only if non-scored evidence
+- `mastery_after` = estimate **at recording time** (as-known-when-recorded),
+  CHECK 0–1 when not null — **not** retrospective truth
+- Optional `supersedes_result_id` → self; same learner+target; no cycles;
+  at most one active (non-superseded) successor chain tip per superseded id
+- Indexes: `(learning_item_id)`, `(assessment_id)`
 
 ### 4.7 Cross-cutting integrity
 
@@ -281,97 +314,100 @@ Preserve entity UUIDs, aliases, external refs, and provenance.
 | — | Add `preparesFor` (Curriculum → Certification) |
 | `hasSkill` | Unchanged |
 
-Scope-specific prerequisites: see §11 (not the tree; not necessarily
-`requiresKnowledgeOf`).
+Curriculum-specific prerequisites: **deferred for v1** (see §11). Use ULKM
+`requiresKnowledgeOf` only for genuine semantic prerequisites.
 
 ---
 
-## 6. MCP / HTTP contract proposal
+## 6. MCP / HTTP contract
 
-### 6.1 MCP (agent surface, additive)
+### 6.1 MCP (agent + authoring)
 
 | Tool | Purpose |
 | --- | --- |
-| `list_learning_scopes` | List published scopes / versions |
-| `get_learning_scope_tree` | Tree + requirements for a `scope_id` |
-| `enroll_learning_scope` | Create/update enrollment (prepare/commit) |
-| `list_learning_enrollments` | Learner’s programmes |
-| `upsert_learning_item` | Personal state for a target (no curriculum required) |
-| `list_learning_items` | Queue / gaps / review (`next_review_at`, unknown mastery) |
-| `record_learning_assessment` | Atomic session + results + mastery updates |
-| `list_learning_assessments` | History for learner / item |
-| `get_curriculum_progress` | **Calculated** completion / readiness for enrollment |
-| `migrate_learning_enrollment` | Explicit move to a newer published scope version |
-
-Thin writes use auto prepare+commit; large scope imports use async + worker.
+| `create_learning_scope` / `update_learning_scope_draft` | Draft programme versions |
+| `upsert_learning_scope_node` | Draft tree edit (serialized per scope) |
+| `publish_learning_scope` | Validate invariants; freeze tree+requirements |
+| `clone_learning_scope_version` | New draft from published |
+| `list_learning_scopes` / `get_learning_scope_tree` | Discovery |
+| `enroll_learning_scope` | Create enrollment (published only) |
+| `migrate_learning_enrollment` | Close prior + create new for newer version |
+| `list_learning_enrollments` | Learner programmes |
+| `upsert_learning_item` | Personal state without curriculum |
+| `list_learning_items` | Queue / gaps / review |
+| `record_learning_assessment` | Atomic session + results + mastery replay |
+| `correct_learning_assessment_result` | Superseding correction (append-only) |
+| `list_learning_assessments` | History |
+| `get_curriculum_progress` | Calculated completion / readiness |
+| `get_learning_mastery_as_of` | As-known-at vs retrospective (query params) |
 
 ### 6.2 HTTP
 
-Prefix `/v1/learning/…` mirroring the tools (scopes, enrollments, items,
-assessments, progress). Personal resources require learner-scoped authorization
-(owner / configured delegates — same pattern as notification inbox U4).
+Prefix `/v1/learning/…` mirroring the above. Distinguish **learner**,
+**evaluator**, and **recording actor**. Assess permission ≠ unrestricted history
+read. Delegates follow U4-style allowlists.
 
 ---
 
-## 7. Mastery update and aggregation (v1 policy)
+## 7. Mastery update and aggregation (v1 — corrected)
 
-### 7.1 Observed vs estimated
+### 7.1 Temporal fields
 
 | Field | Meaning |
 | --- | --- |
-| `learning_assessment_result.score` | Observed performance on that evaluation |
-| `learning_assessment_result.mastery_after` | Estimated competence **after** applying policy |
-| `learning_item.current_mastery` | Latest estimate (NULL = unknown) |
+| `assessed_at` | When competence was evaluated (evidence effective time) |
+| `recorded_at` | When AtlasSynapse received / recorded the evidence |
+| `score` | Observed performance ∈ [0,1] |
+| `mastery_after` on result | Estimate **produced at recording time** (as-known-when-recorded) |
+| `current_mastery` on item | Materialized **retrospective** estimate from full active history |
 
-### 7.2 v1 update rule (deterministic, order-independent given inputs)
+**As-known-at T_record:** replay only evidence with `recorded_at ≤ T_record`.  
+**Retrospective as-of T_assess:** replay active (non-superseded) evidence with
+`assessed_at ≤ T_assess` using **current** correction state.
 
-On commit of an assessment with results `R` for item `I`:
+### 7.2 Deterministic current_mastery (mandatory)
 
-1. Sort results affecting `I` by `(assessed_at, assessment_id, result_id)`
-   ascending (stable total order — **not** wall-clock commit arrival).
-2. Starting from previous `current_mastery` (or unknown):
-   - If unknown and first score present → set `mastery_after` per policy
-     `v1_linear` (e.g. `mastery_after = score` for first observation).
-   - Else `mastery_after = clamp(0,1, α·score + (1-α)·prior)` with α from
-     `evaluation_policy_version` / `mastery_policy_version`.
-3. Persist each `mastery_after` on the result; set `I.current_mastery` to the
-   last result’s `mastery_after` in that total order among results in **this**
-   commit plus any tie-break against concurrent commits via AssumptionSet on
-   `I.updated_at` / version token.
-4. Decay / forgetting: out of scope for v1 algorithm lock; `next_review_at`
-   may be set heuristically without changing mastery.
+`current_mastery` is a **pure function** of the complete **active** assessment
+history for that LearningItem under a named `mastery_policy_version`.
 
-**Corrections:** insert new result with `supersedes_result_id`; recompute
-current mastery from the active (non-superseded) chain — do not UPDATE old
-rows’ scores.
+**v1 algorithm (`v1_ema_replay`, α default 0.5):**
 
-### 7.3 Curriculum completion (calculated)
+1. Collect active results for item `I` (exclude superseded; a result is active
+   iff no other result points to it via `supersedes_result_id` in the active
+   set — i.e. walk correction tips).
+2. Sort by `(assessed_at ASC, assessment_id ASC, result_id ASC)`.
+3. Start from **explicit initial state** = unknown (`NULL`), **never** from the
+   previously stored `current_mastery`.
+4. For each result with a non-null `score`:
+   - If prior is unknown → `m = score`
+   - Else `m = clamp(0, 1, α·score + (1−α)·prior)`
+5. Set `I.current_mastery = m` after the last result (or NULL if no scored
+   active evidence).
 
-Over assessable nodes in scope `S` for learner `L`:
+Prepare **computes** the full replay outcome (and optional per-result
+`mastery_after` snapshot at recording for the **new** rows only). Commit
+**verifies** AssumptionSet (item version, evidence set hash / counts) and
+applies prepared values — **no semantic recalculation at commit**.
 
-- Join node.target → learning_item for L
-- Mandatory nodes unmet if item missing, mastery unknown, or
-  `mastery < required_mastery`
-- Completion ratio: weighted satisfied / weighted assessable (weights default 1)
-- **Dedup:** same `target_entity_id` appearing twice in `S` counts **once**
-  toward knowledge, but mandatory flags on **any** occurrence still apply
+Late / out-of-order arrival: after insert, **replay entire history** again so
+chronological and reverse-arrival commits converge to the same
+`current_mastery`.
 
-### 7.4 Readiness (calculated)
+### 7.3 Duplicate targets in one scope
 
-Distinct from completion: e.g. all mandatory targets meet threshold **and**
-minimum assessment level constraints. Policy version stored on enrollment or
-read from scope metadata — **not** a stored mastery field.
+When the same `target_entity_id` appears on multiple assessable nodes:
 
-### 7.5 Historical readiness
+- **Knowledge / mastery:** one LearningItem (dedup by target)
+- **Mandatory:** true if **any** occurrence is mandatory
+- **Required mastery:** **max** of non-null required_mastery among occurrences
+- **Weight (completion):** **sum** of weights (default 1 each) unless publish
+  policy sets `duplicate_weight_mode=max` on the scope — v1 default **sum**
+- **Required assessment level:** most stringent (lexicographic enum order)
 
-Requires: scope version id, calculation policy version, and mastery **as of**
-time T. v1 approach:
+### 7.4 Completion and readiness
 
-- Reconstruct item mastery at T from assessment_result chain (`assessed_at ≤ T`,
-  respecting supersession)
-- Apply readiness formula for that scope + policy
-- Optional later: snapshot table — **not** required for L v1 if reconstruction
-  is tested
+Unchanged intent: calculated only; unknown ≠ 0; mandatory unmet if missing,
+unknown, or below threshold. Pin `readiness_policy_version` on enrollment.
 
 ---
 
@@ -379,24 +415,32 @@ time T. v1 approach:
 
 | ID | Scenario | Expected |
 | --- | --- | --- |
-| C1 | Two assessments commit concurrently on same item | Both sessions+results preserved; mastery = f(stable ordered inputs); STALE/retry if version token conflicts |
-| C2 | Upsert item + assess same item concurrent | One COMMITTED, other STALE or serializable success without lost history |
-| C3 | Remove last association analog — N/A | — |
-| C4 | Enroll while scope publishes | Enrollment only to published; draft enroll rejected |
-| C5 | Mutate published scope nodes | Prepare BLOCKED |
-| C6 | Parent node cross-scope | Prepare BLOCKED |
-| C7 | Cycle in parent chain | Prepare BLOCKED |
-| C8 | Assessable node without target_entity_id | Prepare BLOCKED |
-| C9 | Result learner ≠ assessment learner | Prepare BLOCKED |
-| C10 | Merge entities with two LearningItems same learner | Prepare requires explicit merge/reassign of items+result FKs; no silent drop |
+| C1 | Concurrent assessments same item | Both preserved; mastery = replay(history); STALE on version clash |
+| C2 | Upsert item + assess concurrent | No lost history |
+| C4 | Enroll draft scope | Rejected |
+| C5 | Mutate published scope / requirements | Prepare BLOCKED |
+| C6 | Parent cross-scope | BLOCKED |
+| C7 | Cycle in parent chain | BLOCKED |
+| C8 | Target node without entity | BLOCKED |
+| C9 | Cross-learner result | BLOCKED |
+| C10 | Merge entities with two items | Explicit prepare strategy; unsafe → reject |
 | C11 | Delete entity with Learning FKs | RESTRICT |
-| C12 | Abandon enrollment | Items + assessment history retained |
-| C13 | Personal learning without enrollment | Allowed |
-| C14 | Assessment without enrollment | Allowed |
-| C15 | Idempotent re-import scope source | Same scope version; no dup nodes |
-| C16 | Duplicate target in tree | Progress dedups; mandatory still enforced |
-| C17 | Authz: other actor reads learner items | Denied unless delegate |
-| C18 | Supersede result | Old row intact; current mastery recomputed |
+| C12 | Abandon enrollment | History retained |
+| C13–C14 | Learn / assess without enrollment | Allowed |
+| C15 | Idempotent scope import | No dup nodes |
+| C16 | Duplicate targets | §7.3 rules |
+| C17 | Unauthorized history read | Denied |
+| C18 | Supersede result | Append-only; replay |
+| C19 | Chronological vs reverse-arrival order | Same `current_mastery` |
+| C20 | Late historical assessment | Replay converges |
+| C21 | Correct old evidence after later assessments | Retrospective mastery updates; as-known-at preserved via recorded snapshots |
+| C22 | As-known-at vs retrospective query | Distinct answers when corrections exist |
+| C23 | Concurrent corrections | Both append; one STALE or serial success; no fork without supersession rules |
+| C24 | Concurrent parent edits → cycle | Serialized; second blocked or STALE |
+| C25 | Modify published requirements | BLOCKED |
+| C26 | Enrollment migration | Prior closed; new row; old scope_id intact |
+| C27 | Unknown vs demonstrated zero | NULL ≠ 0.0 |
+| C28 | Unauthorized cross-learner assess/read | Denied |
 
 ---
 
@@ -423,48 +467,41 @@ time T. v1 approach:
 
 ## 10. Mutations (prepare/commit)
 
-First-class plan ops (names indicative):
-
 - `UPSERT_LEARNING_SCOPE` / `PUBLISH_LEARNING_SCOPE` / `CLONE_LEARNING_SCOPE_VERSION`
-- `UPSERT_LEARNING_SCOPE_NODE` (draft only)
-- `UPSERT_LEARNING_ENROLLMENT` / `MIGRATE_LEARNING_ENROLLMENT`
+- `UPSERT_LEARNING_SCOPE_NODE` (draft only; scope row locked)
+- `UPSERT_LEARNING_ENROLLMENT` / `MIGRATE_LEARNING_ENROLLMENT` (close+create)
 - `UPSERT_LEARNING_ITEM`
-- `RECORD_LEARNING_ASSESSMENT` (session + N results + item mastery updates
-  **one commit**)
+- `RECORD_LEARNING_ASSESSMENT` / `CORRECT_LEARNING_ASSESSMENT_RESULT`
+  (prepare computes mastery replay; commit applies prepared mastery)
 
 AssumptionSet: entity active, uniqueness, published immutability, learner
-match on results, item version tokens, authorization.
+match, item version tokens, evidence-set fingerprint for replay, authorization.
 
 ---
 
-## 11. Remaining design decisions (explicit)
+## 11. Remaining design decisions
 
-| ID | Topic | Recommendation for implementation GO |
+| ID | Topic | Locked for v1 |
 | --- | --- | --- |
-| L1 | Historical readiness storage | **v1:** reconstruct from results; snapshot table only if benchmarks fail |
-| L2 | Entity merge of two LearningItems | Prepare must require explicit strategy: keep-A / keep-B / merge-history-into-survivor; never silent delete of results |
-| L3 | Concurrent assessments | Stable order `(assessed_at, assessment_id, result_id)` + item version token; both preserved |
-| L4 | Scope-specific prerequisites | **v1:** optional `learning_scope_edge` **deferred** — represent as scope-node metadata JSON `requires_node_ids[]` **or** ULKM `requiresKnowledgeOf` for universal only. Prefer **node metadata array** in v1 to avoid 7th table; promote to table if querying becomes hard |
-| L5 | Multiple active enrollments per curriculum | Allow across versions; at most one `active` per `(learner, curriculum_entity_id)` unless overridden |
-| L6 | Exact α / decay in mastery policy | Lock numeric defaults in implementation ADR note; keep versioned |
-| L7 | `mapsToKnowledge` | **Not** introduced in v1; use `coversKnowledge` + case review |
-
-**Seventh table:** not justified now. If L4 metadata proves insufficient for
-prerequisite queries, add `learning_scope_prerequisite` later — not a blocker
-for design acceptance.
+| L1 | Historical readiness storage | Reconstruct; no snapshot table |
+| L2 | Entity merge | Explicit prepare strategy; reject unsafe |
+| L3 | Concurrent assessments | Full replay + item version token |
+| L4 | Curriculum-specific prerequisites | **Deferred** — no JSON refs; ULKM `requiresKnowledgeOf` only |
+| L5 | Active enrollments | ≤1 active per `(learner, curriculum)` |
+| L6 | α default | `0.5` in `v1_ema_replay` |
+| L7 | `mapsToKnowledge` | Not in v1 |
 
 ---
 
-## 12. Acceptance checklist (Milestone L implementation)
+## 12. Acceptance checklist
 
-- [ ] Six tables + constraints + indexes as above  
-- [ ] Prepare/commit ops + AssumptionSet  
-- [ ] MCP + HTTP surfaces  
-- [ ] Ontology generalization proposal applied on **clone**  
-- [ ] PCA scope migration + benchmark cases  
-- [ ] Test matrix C1–C18 green  
-- [ ] Personal authz  
-- [ ] Docs synced; production still untouched  
+- [x] Six tables + constraints + indexes  
+- [x] Full-history mastery replay (order-independent)  
+- [x] Prepare/commit ops + AssumptionSet  
+- [x] MCP + HTTP authoring + consumption  
+- [ ] Ontology seed/generalization on **test/clone only**  
+- [x] Tests C1–C28 (as applicable: C4–C5, C7, C17–C22, C25–C28 + core unit)  
+- [x] Personal authz (`learner:{entity_id}` / admin)  
+- [x] Production untouched  
 
-**GO for design lock. Conditional GO for coding after this review is accepted.
-NO-GO for production.**
+**Implemented on `feature/learning` → merge to `next`. NO-GO for production.**

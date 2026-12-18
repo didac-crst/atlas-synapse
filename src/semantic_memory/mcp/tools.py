@@ -839,3 +839,220 @@ class TimeEventsMCPTools:
                     details={"error": str(exc)},
                 )
             )
+
+
+class LearningMCPTools:
+    """Functional Learning domain (Milestone L / ADR-014)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def create_learning_scope(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from semantic_memory.schemas.learning import UpsertLearningScopeRequest
+        from semantic_memory.services.learning import LearningService
+
+        return _run_mutation(
+            self._session,
+            payload,
+            lambda p: LearningService(self._session).create_scope(
+                UpsertLearningScopeRequest.model_validate(p)
+            ),
+        )
+
+    def upsert_learning_scope_node(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from semantic_memory.schemas.learning import UpsertLearningScopeNodeRequest
+        from semantic_memory.services.learning import LearningService
+
+        return _run_mutation(
+            self._session,
+            payload,
+            lambda p: LearningService(self._session).upsert_node(
+                UpsertLearningScopeNodeRequest.model_validate(p)
+            ),
+        )
+
+    def publish_learning_scope(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from semantic_memory.schemas.learning import PublishLearningScopeRequest
+        from semantic_memory.services.learning import LearningService
+
+        return _run_mutation(
+            self._session,
+            payload,
+            lambda p: LearningService(self._session).publish_scope(
+                PublishLearningScopeRequest.model_validate(p)
+            ),
+        )
+
+    def clone_learning_scope_version(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from semantic_memory.schemas.learning import CloneLearningScopeRequest
+        from semantic_memory.services.learning import LearningService
+
+        return _run_mutation(
+            self._session,
+            payload,
+            lambda p: LearningService(self._session).clone_scope(
+                CloneLearningScopeRequest.model_validate(p)
+            ),
+        )
+
+    def enroll_learning_scope(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from semantic_memory.schemas.learning import EnrollLearningScopeRequest
+        from semantic_memory.services.learning import LearningService
+
+        return _run_mutation(
+            self._session,
+            payload,
+            lambda p: LearningService(self._session).enroll(
+                EnrollLearningScopeRequest.model_validate(p)
+            ),
+        )
+
+    def migrate_learning_enrollment(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from semantic_memory.schemas.learning import MigrateLearningEnrollmentRequest
+        from semantic_memory.services.learning import LearningService
+
+        return _run_mutation(
+            self._session,
+            payload,
+            lambda p: LearningService(self._session).migrate_enrollment(
+                MigrateLearningEnrollmentRequest.model_validate(p)
+            ),
+        )
+
+    def upsert_learning_item(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from semantic_memory.schemas.learning import UpsertLearningItemRequest
+        from semantic_memory.services.learning import LearningService
+
+        return _run_mutation(
+            self._session,
+            payload,
+            lambda p: LearningService(self._session).upsert_item(
+                UpsertLearningItemRequest.model_validate(p)
+            ),
+        )
+
+    def record_learning_assessment(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from semantic_memory.schemas.learning import RecordLearningAssessmentRequest
+        from semantic_memory.services.learning import LearningService
+
+        return _run_mutation(
+            self._session,
+            payload,
+            lambda p: _DictResult(
+                LearningService(self._session).record_assessment(
+                    RecordLearningAssessmentRequest.model_validate(p)
+                )
+            ),
+        )
+
+    def correct_learning_assessment_result(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from semantic_memory.schemas.learning import CorrectLearningAssessmentResultRequest
+        from semantic_memory.services.learning import LearningService
+
+        return _run_mutation(
+            self._session,
+            payload,
+            lambda p: _DictResult(
+                LearningService(self._session).correct_result(
+                    CorrectLearningAssessmentResultRequest.model_validate(p)
+                )
+            ),
+        )
+
+    def list_learning_scopes(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._read(
+            payload,
+            lambda svc, req: {
+                "scopes": [s.model_dump(mode="json") for s in svc.list_scopes(req)]
+            },
+            "ListLearningScopesRequest",
+        )
+
+    def get_learning_scope_tree(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._read(payload, lambda svc, req: svc.get_scope_tree(req), "GetLearningScopeTreeRequest")
+
+    def list_learning_enrollments(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._read(
+            payload,
+            lambda svc, req: {
+                "enrollments": [e.model_dump(mode="json") for e in svc.list_enrollments(req)]
+            },
+            "ListLearningEnrollmentsRequest",
+        )
+
+    def list_learning_items(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._read(
+            payload,
+            lambda svc, req: {
+                "items": [i.model_dump(mode="json") for i in svc.list_items(req)]
+            },
+            "ListLearningItemsRequest",
+        )
+
+    def list_learning_assessments(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._read(
+            payload,
+            lambda svc, req: {"assessments": svc.list_assessments(req)},
+            "ListLearningAssessmentsRequest",
+        )
+
+    def get_curriculum_progress(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from semantic_memory.schemas.learning import GetCurriculumProgressRequest
+        from semantic_memory.services.learning import LearningService
+
+        try:
+            prepared = prepare_mcp_mutation_payload(self._session, payload)
+            req = GetCurriculumProgressRequest.model_validate(prepared)
+            view = LearningService(self._session).get_progress(
+                req.enrollment_id, actor_key=req.actor_key
+            )
+            return view.model_dump(mode="json")
+        except DomainError as exc:
+            return _error(exc)
+        except (ValidationError, ValueError) as exc:
+            return _error(
+                ValidationFailedError(
+                    "Request validation failed",
+                    details={"error": str(exc)},
+                )
+            )
+
+    def get_learning_mastery_as_of(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._read(
+            payload,
+            lambda svc, req: svc.get_mastery_as_of(req),
+            "GetLearningMasteryAsOfRequest",
+        )
+
+    def _read(
+        self,
+        payload: dict[str, Any],
+        handler: Any,
+        schema_name: str,
+    ) -> dict[str, Any]:
+        import semantic_memory.schemas.learning as learning_schemas
+        from semantic_memory.services.learning import LearningService
+
+        try:
+            prepared = prepare_mcp_mutation_payload(self._session, payload)
+            model = getattr(learning_schemas, schema_name)
+            req = model.model_validate(prepared)
+            return handler(LearningService(self._session), req)
+        except DomainError as exc:
+            return _error(exc)
+        except (ValidationError, ValueError) as exc:
+            return _error(
+                ValidationFailedError(
+                    "Request validation failed",
+                    details={"error": str(exc)},
+                )
+            )
+
+
+class _DictResult:
+    def __init__(self, data: dict[str, Any]) -> None:
+        self._data = data
+
+    def model_dump(self, mode: str = "python") -> dict[str, Any]:
+        _ = mode
+        return self._data
