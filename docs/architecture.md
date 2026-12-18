@@ -186,3 +186,5 @@ clustering.
 - [MCP contract](mcp-contract.md)
 - [Hybrid retrieval v1](retrieval-hybrid-v1.md)
 - [Invariants](invariants.md)
+- [Knowledge ingestion v1](knowledge-ingestion-v1.md) — Milestone H (consumes prepare/commit after I)
+- [next-architecture.md](next-architecture.md) — milestones I–M on branch `next`
