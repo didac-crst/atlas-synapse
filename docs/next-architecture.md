@@ -164,16 +164,22 @@ migrate internals.
 - Full automated catalog reconciliation platform (v1)  
 - Zero-downtime dual-run migration theater  
 
-## Unresolved decisions (defaults)
+## Locked / default decisions
 
-| ID | Topic | Default |
+| ID | Topic | Decision |
 | --- | --- | --- |
-| U1 | Bulk auto-commit after READY vs explicit commit | Explicit `commit_changes` for durable bulk |
-| U2 | Job lease / heartbeat | Tuned with PCA bench |
+| **U1** | Execution vs commit policy | **Independent dimensions.** `execution_mode ∈ {sync, async}` and `commit_policy ∈ {explicit, auto}`. Authorized actors may submit `auto_commit=true` so prepare→READY→commit runs without a second consumer call. Clarifications/blockers stop the pipeline and emit notifications. Size does not dictate commit policy. |
+| U2 | Job lease / heartbeat | Tuned with PCA bench (Milestone J) |
 | U3 | `get_operation` vs `get_changeset` | One resource; alias allowed |
-| U4 | Notification audience | Actor-scoped for ops; Person later if needed |
+| **U4** | Notifications | Distinguish `initiated_by` (actor), `recipient` (who should be informed — e.g. owner Person or shared inbox principal), and `acknowledged_by`. Personal inbox must be readable by authorized assistants (e.g. Trim) regardless of which agent initiated the work. |
 | U5 | TimeEvents write API | Thin upsert via auto prepare+commit |
 | U6 | Plan storage | New `execution_plan*` tables; KI does not own the plan store |
+
+### Reuse (non-negotiable)
+
+Prefer existing `operation_log`, `idempotency_record`, write-clarification
+infrastructure, and low-level entity/statement/evidence mutation primitives
+inside the commit applicator. Do not duplicate those responsibilities.
 
 ## Related ADRs
 

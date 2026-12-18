@@ -287,11 +287,17 @@ Budgets are guardrails. V1 splits them as:
   reset by continuation.
 - **Per execution slice:** `max_wall_ms`, `max_llm_calls`, `max_ontology_proposals`
   (and the slice attempt counter) restart on each explicit `resolve_ingestion` /
-  `continue_ingestion` call. Pause means the synchronous slice exhausted its
-  operational budget, not that the ingestion is permanently forbidden.
+  `continue_ingestion` call **or** each worker turn (Milestone J). Pause means
+  the slice exhausted its operational budget, not that the ingestion is
+  permanently forbidden.
 
-Do not auto-loop slices in the background. Primary progress metrics: state
-transitions, blockers cleared, dependents woken.
+**Execution (reconciled with ADR-012 / ADR-013):** AtlasSynapse may continue
+preparation and commit via the universal mutation engine and a single
+PostgreSQL-backed worker. Consumers are **not** required to manually drive
+every slice for reliability. `continue_ingestion` remains for clarification
+answers and explicit resume; it is not the only progress mechanism.
+Primary progress metrics: state transitions, blockers cleared, dependents
+woken, and durable execution-plan status.
 
 Post-resolve / continue status (Phase E):
 
@@ -349,10 +355,16 @@ existing entity → alias → instance of existing class → literal/value
 
 ## Commit recipes
 
+Logical recipes still describe **what** to write (Statement vs Claim).
+**How** they execute after Milestone I: each independently READY component is
+compiled into one immutable ExecutionPlan and applied by the universal commit
+applicator (ADR-012). Effect logs may remain as ingestion audit, but must not
+define a second mutation philosophy.
+
 ### Domain assertion (positive, safe)
 
 ```text
-assert_statement → add_evidence → effect log → MQ post_execute
+assert_statement → add_evidence → (plan op) → MQ post_execute
 ```
 
 ### Claim (hypothesis / recommendation / question / fallback assertion)
@@ -365,12 +377,12 @@ ensure Claim entity (identity = revision + candidate_key)
 → assert epistemicKind, claimPolarity, claimStatus←epistemic_status, claimDerivation
 → optional aboutEntity
 → add_evidence (locator = source_span)
-→ effect log per effect_key
-→ MQ post_execute
 ```
 
-Component commit: independent dependency components may commit when fully
-resolved; blocked components remain staged. Ontology apply is never automatic.
+Component commit: independent dependency components become **separate atomic
+changesets**. Blocked components remain staged. Ontology apply is never
+automatic. Do not “retry one effect” with new semantic decisions after READY —
+re-prepare if assumptions are stale.
 
 ---
 
@@ -445,8 +457,9 @@ Agent surface: all three. No candidate CRUD, force-commit, or ontology internals
 9. `claimText`-only question (no SPO) commits successfully.
 10. `epistemic_status` from extraction drives `claimStatus`; path alone does not.
 11. Idempotent ingest replay.
-12. Effect resume: multiple `assert_statement` effect_keys per candidate; retry evidence only.
-13. Budget exhaustion → `paused`; `continue_ingestion` without answers resumes.
+12. Component changeset atomicity: multi-effect candidate plans commit all-or-nothing;
+    stale plans re-prepare rather than reinterpret.
+13. Budget exhaustion → `paused`; resume via `continue_ingestion` and/or worker.
 14. Dry-run: nothing persisted; cannot resume dry-run clarification into execute.
 15. Independent component commits while another remains blocked.
 16. Unknown phrase does not auto-create ontology without necessity.
@@ -462,8 +475,10 @@ Agent surface: all three. No candidate CRUD, force-commit, or ontology internals
 - Separate speech-act predicates
 - Auto-apply ontology
 - `assert_batch` commit path
-- Giant atomic multi-effect DB transactions
-- Async worker requirement
+- Package-wide giant transactions spanning unrelated blocked components
+  (atomic **per READY changeset** is required)
+- Distributed brokers / multi-worker platforms (single PG worker is in-scope
+  via Milestone J; not “no async at all”)
 - `attributedTo` speaker model
 - Broad modal KR
 - UI

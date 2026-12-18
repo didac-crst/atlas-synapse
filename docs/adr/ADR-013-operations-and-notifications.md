@@ -39,6 +39,13 @@ but distinct.
    same database transaction as the knowledge (and extension) mutation.**
 5. Push/webhooks and external Pub/Sub are **out of scope** for the initial
    milestone. Polling + inbox are required.
+6. Notifications distinguish:
+   - `initiated_by` — actor that started the operation;
+   - `recipient` — who should be informed (e.g. owner principal / shared
+     personal inbox), independent of which assistant submitted the work;
+   - `acknowledged_by` — who acknowledged.
+   Authorized assistants (e.g. Trim) must be able to read the owner’s inbox
+   even when Cursor or ChatGPT initiated the operation.
 
 Consumers should be instructed to drain the inbox; AtlasSynapse retains unread
 notifications regardless of connection lifetime.

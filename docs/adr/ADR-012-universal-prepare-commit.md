@@ -42,6 +42,14 @@ prepare → READY ExecutionPlan → commit(plan_id)
    commit transaction as ULKM writes.
 8. There is **one** mutation engine in production after cutover — no permanent
    parallel writer, no long-lived dual-run compatibility layer.
+9. **Execution mode and commit policy are independent:**
+   `execution_mode ∈ {sync, async}` and `commit_policy ∈ {explicit, auto}`.
+   Authorized callers may set `auto_commit=true` so prepare→READY→commit
+   completes without a second call. Size does not dictate policy. Clarifications
+   or blockers halt the pipeline (no silent partial commit) and surface via
+   operations/notifications.
+10. Commit applicator **reuses** existing low-level mutation primitives,
+    `operation_log`, and idempotency mechanisms rather than duplicating them.
 
 Dry-run and optional human approval remain **orthogonal** to prepare/commit.
 
