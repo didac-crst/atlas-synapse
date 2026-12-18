@@ -69,7 +69,7 @@ def test_fresh_database_migrates_from_zero(alembic_cfg: Config) -> None:
 
     with engine.connect() as conn:
         version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert version == "c2d3e4f5a6b7"
+        assert version == "d5e6f7a8b9c0"
         class_count = conn.execute(
             text(
                 "SELECT COUNT(*) FROM ontology_class c "

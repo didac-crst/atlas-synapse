@@ -260,3 +260,43 @@ class QualityRouteOutcome(StrEnum):
     UPSERT_CONFLICT = "upsert_conflict"
     IDENTITY_REVIEW = "identity_review"
     AUTO_RESOLVE = "auto_resolve"
+
+
+class ExecutionPlanStatus(StrEnum):
+    """Control-plane status for universal prepare/commit plans (ADR-012)."""
+
+    PREPARING = "preparing"
+    BLOCKED = "blocked"
+    READY = "ready"
+    COMMITTING = "committing"
+    COMMITTED = "committed"
+    STALE = "stale"
+    FAILED = "failed"
+    DISCARDED = "discarded"
+
+
+class ExecutionMode(StrEnum):
+    """When prepare/commit work runs relative to the caller request."""
+
+    SYNC = "sync"
+    ASYNC = "async"
+
+
+class CommitPolicy(StrEnum):
+    """Whether READY plans require an explicit commit call."""
+
+    EXPLICIT = "explicit"
+    AUTO = "auto"
+
+
+class PlanOpType(StrEnum):
+    CREATE_ENTITY = "create_entity"
+    ASSERT_STATEMENT = "assert_statement"
+
+
+class AssumptionKind(StrEnum):
+    ENTITY_ACTIVE = "entity_active"
+    ENTITY_ABSENT_NAME_CLASS = "entity_absent_name_class"
+    ENTITY_ABSENT_EXTERNAL_REF = "entity_absent_external_ref"
+    ONTOLOGY_CLASS = "ontology_class"
+    ONTOLOGY_PREDICATE = "ontology_predicate"
