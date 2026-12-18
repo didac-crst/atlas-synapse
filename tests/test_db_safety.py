@@ -39,6 +39,13 @@ def test_rejects_production_host_port() -> None:
         )
 
 
+def test_rejects_production_username() -> None:
+    with pytest.raises(DatabaseSafetyError, match="production database role"):
+        assert_not_production_database(
+            "postgresql+psycopg://atlas_synapse_app:x@localhost:5432/semantic_memory_test"
+        )
+
+
 def test_rejects_non_allowlisted_test_db_name() -> None:
     with pytest.raises(DatabaseSafetyError, match="not in ALLOWED_TEST_DB_NAMES"):
         assert_test_database_url(

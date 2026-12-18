@@ -35,6 +35,7 @@ dev = [
 semantic-memory = "semantic_memory.cli:run_api"
 semantic-memory-migrate = "semantic_memory.cli:run_migrate"
 semantic-memory-mcp = "semantic_memory.cli:run_mcp"
+semantic-memory-worker = "semantic_memory.cli:run_mutation_worker"
 
 [tool.setuptools]
 package-dir = {"" = "src"}

@@ -8,7 +8,8 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from semantic_memory.exceptions import ValidationFailedError
+from semantic_memory.config import Settings, get_settings
+from semantic_memory.exceptions import UnauthorizedOperationError, ValidationFailedError
 from semantic_memory.models.enums import NotificationKind
 from semantic_memory.models.execution_plans import ExecutionPlan
 from semantic_memory.models.notifications import Notification
@@ -21,8 +22,9 @@ from semantic_memory.services.actors import ActorService
 
 
 class NotificationService:
-    def __init__(self, session: Session) -> None:
+    def __init__(self, session: Session, settings: Settings | None = None) -> None:
         self._session = session
+        self._settings = settings or get_settings()
         self._actors = ActorService(session)
 
     def emit_for_plan(
@@ -56,16 +58,7 @@ class NotificationService:
         reader = self._actors.require_active_actor(request.actor_key)
         recipient_key = request.recipient_actor_key or request.actor_key
         recipient = self._actors.require_active_actor(recipient_key)
-        # Owner may read own inbox; other actors may read when they share the
-        # recipient principal (Milestone J: same-key or reader == recipient).
-        # Broader assistant ACL can tighten later without schema change.
-        if reader.id != recipient.id and request.recipient_actor_key is None:
-            pass
-        elif reader.id != recipient.id:
-            # Explicit cross-actor read: allow any active actor for now when the
-            # recipient inbox is named (Trim reading Didac's inbox principal).
-            # Capability gating can be added when person-linked principals land.
-            pass
+        self._authorize_inbox_read(reader_key=request.actor_key, recipient_key=recipient_key)
 
         stmt = (
             select(Notification)
@@ -89,6 +82,11 @@ class NotificationService:
                     "Unknown notification",
                     details={"notification_id": str(notification_id)},
                 )
+            recipient = self._actors.get(row.recipient_actor_id)
+            self._authorize_inbox_read(
+                reader_key=request.actor_key,
+                recipient_key=recipient.key,
+            )
             if row.acknowledged_at is not None:
                 continue
             row.acknowledged_at = now
@@ -96,6 +94,20 @@ class NotificationService:
             count += 1
         self._session.flush()
         return count
+
+    def _authorize_inbox_read(self, *, reader_key: str, recipient_key: str) -> None:
+        if reader_key == recipient_key:
+            return
+        delegates = {str(item) for item in self._settings.notification_inbox_delegate_keys}
+        if reader_key in delegates:
+            return
+        raise UnauthorizedOperationError(
+            "Not authorized to read this notification inbox",
+            details={
+                "reader_actor_key": reader_key,
+                "recipient_actor_key": recipient_key,
+            },
+        )
 
     def _to_view(self, row: Notification) -> NotificationView:
         return NotificationView(
