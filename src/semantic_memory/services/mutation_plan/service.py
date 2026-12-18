@@ -1,13 +1,15 @@
-"""Facade for Milestone I prepare/commit lifecycle."""
+"""Facade for prepare/commit lifecycle (Milestones I–J)."""
 
 from __future__ import annotations
 
 import json
 import uuid
+from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from semantic_memory.config import Settings, get_settings
 from semantic_memory.exceptions import (
     IdempotencyKeyReusedError,
     UnauthorizedOperationError,
@@ -18,6 +20,7 @@ from semantic_memory.models.enums import (
     CommitPolicy,
     ExecutionMode,
     ExecutionPlanStatus,
+    NotificationKind,
 )
 from semantic_memory.models.execution_plans import ExecutionPlan
 from semantic_memory.schemas.execution_plans import (
@@ -31,26 +34,26 @@ from semantic_memory.schemas.execution_plans import (
 from semantic_memory.services.actors import ActorService
 from semantic_memory.services.mutation_plan.commit import CommitEngine
 from semantic_memory.services.mutation_plan.prepare import PrepareEngine
-
-# Async worker lands in Milestone J. Accepting async before then would mislead callers.
-_ASYNC_ENABLED = False
+from semantic_memory.services.notifications import NotificationService
 
 
 class MutationPlanService:
-    def __init__(self, session: Session) -> None:
+    def __init__(self, session: Session, settings: Settings | None = None) -> None:
         self._session = session
+        self._settings = settings or get_settings()
         self._actors = ActorService(session)
         self._prepare = PrepareEngine(session)
         self._commit = CommitEngine(session)
+        self._notifications = NotificationService(session)
 
     def prepare_constructed(self, request: PrepareConstructedRequest) -> ExecutionPlanView:
         actor = self._actors.require_active_actor(request.actor_key)
         self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
 
-        if request.execution_mode == ExecutionMode.ASYNC and not _ASYNC_ENABLED:
+        if request.execution_mode == ExecutionMode.ASYNC and not self._settings.mutation_worker_enabled:
             raise ValidationFailedError(
-                "execution_mode=async is not available until the durable worker "
-                "(Milestone J) is enabled",
+                "execution_mode=async is not available because the durable worker "
+                "is disabled",
                 details={"execution_mode": request.execution_mode.value},
             )
 
@@ -71,12 +74,41 @@ class MutationPlanService:
                 )
             return self._to_view(existing)
 
+        recipient_id = self._resolve_recipient_id(request, actor_id=actor.id)
+
+        if request.execution_mode == ExecutionMode.ASYNC:
+            self._enforce_backpressure()
+            plan = ExecutionPlan(
+                actor_id=actor.id,
+                recipient_actor_id=recipient_id,
+                request_id=request.request_id,
+                idempotency_key=request.idempotency_key,
+                status=ExecutionPlanStatus.ACCEPTED.value,
+                execution_mode=ExecutionMode.ASYNC.value,
+                commit_policy=request.commit_policy.value,
+                intent_json=request.model_dump(mode="json"),
+                accepted_at=datetime.now(UTC),
+            )
+            self._session.add(plan)
+            self._session.flush()
+            return self._to_view(plan)
+
         plan = self._prepare.prepare_constructed(request, actor_id=actor.id)
+        plan.recipient_actor_id = recipient_id
+        self._session.flush()
         if (
             plan.status == ExecutionPlanStatus.READY.value
             and request.commit_policy == CommitPolicy.AUTO
         ):
             plan = self._commit.commit(plan, actor_id=actor.id)
+            self._emit_terminal_notification(plan)
+        elif plan.status == ExecutionPlanStatus.BLOCKED.value:
+            self._notifications.emit_for_plan(
+                plan,
+                kind=NotificationKind.PLAN_BLOCKED,
+                title="Mutation blocked pending clarification",
+                body=plan.error_message,
+            )
         return self._to_view(plan)
 
     def commit(self, request: CommitPlanRequest) -> ExecutionPlanView:
@@ -88,7 +120,6 @@ class MutationPlanService:
                 details={"plan_id": str(request.plan_id)},
             )
         if plan.actor_id != actor.id:
-            # Milestone I: same actor; broader recipient rules arrive with notifications.
             raise ValidationFailedError(
                 "Plan actor mismatch",
                 details={"plan_id": str(request.plan_id)},
@@ -101,10 +132,17 @@ class MutationPlanService:
                 plan.error_code = exc.error_code
                 plan.error_message = exc.message
                 plan.result_json = {"details": exc.details}
+                self._notifications.emit_for_plan(
+                    plan,
+                    kind=NotificationKind.PLAN_UNAUTHORIZED,
+                    title="Mutation unauthorized",
+                    body=exc.message,
+                )
                 self._session.flush()
                 return self._to_view(plan)
             raise
         plan = self._commit.commit(plan, actor_id=actor.id)
+        self._emit_terminal_notification(plan)
         return self._to_view(plan)
 
     def get_plan(self, plan_id: uuid.UUID) -> ExecutionPlanView:
@@ -116,33 +154,83 @@ class MutationPlanService:
             )
         return self._to_view(plan)
 
-    def reject_ready_plan_mutation(self, plan_id: uuid.UUID) -> None:
-        """Application-level READY immutability guard (ops/assumptions/intent)."""
-        plan = self._session.get(ExecutionPlan, plan_id)
-        if plan is None:
-            raise ValidationFailedError(
-                "Unknown execution plan",
-                details={"plan_id": str(plan_id)},
+    def _emit_terminal_notification(self, plan: ExecutionPlan) -> None:
+        if plan.status == ExecutionPlanStatus.COMMITTED.value:
+            self._notifications.emit_for_plan(
+                plan,
+                kind=NotificationKind.PLAN_COMMITTED,
+                title="Mutation committed",
             )
-        if plan.status in {
-            ExecutionPlanStatus.READY.value,
-            ExecutionPlanStatus.COMMITTING.value,
-            ExecutionPlanStatus.COMMITTED.value,
-            ExecutionPlanStatus.STALE.value,
-            ExecutionPlanStatus.FAILED.value,
-        }:
-            raise ValidationFailedError(
-                "Execution plan is immutable after prepare completes",
-                details={"plan_id": str(plan_id), "status": plan.status},
+        elif plan.status == ExecutionPlanStatus.STALE.value:
+            self._notifications.emit_for_plan(
+                plan,
+                kind=NotificationKind.PLAN_STALE,
+                title="Mutation went stale",
+                body=plan.error_message,
             )
+        elif plan.status == ExecutionPlanStatus.FAILED.value:
+            kind = (
+                NotificationKind.PLAN_UNAUTHORIZED
+                if plan.error_code == "UNAUTHORIZED_OPERATION"
+                else NotificationKind.PLAN_FAILED
+            )
+            self._notifications.emit_for_plan(
+                plan,
+                kind=kind,
+                title="Mutation failed",
+                body=plan.error_message,
+            )
+
+    def _enforce_backpressure(self) -> None:
+        queued = self._session.scalar(
+            select(func.count())
+            .select_from(ExecutionPlan)
+            .where(
+                ExecutionPlan.status.in_(
+                    [
+                        ExecutionPlanStatus.ACCEPTED.value,
+                        ExecutionPlanStatus.PREPARING.value,
+                        ExecutionPlanStatus.COMMITTING.value,
+                    ]
+                )
+            )
+        )
+        if queued is not None and queued >= self._settings.mutation_queue_max_accepted:
+            raise ValidationFailedError(
+                "Mutation queue is at capacity; retry later",
+                details={
+                    "queued": queued,
+                    "limit": self._settings.mutation_queue_max_accepted,
+                    "retry_after_seconds": self._settings.mutation_worker_lease_seconds,
+                },
+            )
+
+    def _resolve_recipient_id(
+        self, request: PrepareConstructedRequest, *, actor_id: uuid.UUID
+    ) -> uuid.UUID:
+        recipient_key = getattr(request, "recipient_actor_key", None)
+        if recipient_key:
+            return self._actors.require_active_actor(recipient_key).id
+        default_key = self._settings.mutation_default_notification_recipient_key
+        if default_key:
+            found = self._actors.find_by_key(default_key)
+            if found is not None:
+                return found.id
+        return actor_id
 
     def _same_prepare_intent(
         self, existing: ExecutionPlan, request: PrepareConstructedRequest
     ) -> bool:
         stored = existing.intent_json or {}
         incoming = request.model_dump(mode="json")
-        # Compare semantic prepare payload; ignore request_id which is per-call.
-        for key in ("entities", "statements", "execution_mode", "commit_policy", "durable"):
+        for key in (
+            "entities",
+            "statements",
+            "execution_mode",
+            "commit_policy",
+            "durable",
+            "recipient_actor_key",
+        ):
             if json.dumps(stored.get(key), sort_keys=True, default=str) != json.dumps(
                 incoming.get(key), sort_keys=True, default=str
             ):

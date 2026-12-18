@@ -241,10 +241,13 @@ def test_auto_commit_policy(db_session: Session) -> None:
     assert result.status == ExecutionPlanStatus.COMMITTED
 
 
-def test_async_execution_mode_rejected_before_worker(db_session: Session) -> None:
+def test_async_execution_mode_rejected_when_worker_disabled(db_session: Session) -> None:
+    from semantic_memory.config import Settings
+
     _ensure_writer(db_session)
-    service = MutationPlanService(db_session)
-    with pytest.raises(ValidationFailedError, match="async is not available"):
+    settings = Settings(MUTATION_WORKER_ENABLED=False)
+    service = MutationPlanService(db_session, settings=settings)
+    with pytest.raises(ValidationFailedError, match="durable worker"):
         service.prepare_constructed(
             PrepareConstructedRequest(
                 actor_key="writer",

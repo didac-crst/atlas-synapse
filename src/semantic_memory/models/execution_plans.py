@@ -11,6 +11,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     String,
     Text,
     UniqueConstraint,
@@ -50,10 +51,15 @@ class ExecutionPlan(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         Index("ix_execution_plan_status", "status"),
         Index("ix_execution_plan_actor_id", "actor_id"),
         Index("ix_execution_plan_request_id", "request_id"),
+        Index("ix_execution_plan_lease_expires_at", "lease_expires_at"),
+        Index("ix_execution_plan_recipient_actor_id", "recipient_actor_id"),
     )
 
     actor_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("actor.id"), nullable=False
+    )
+    recipient_actor_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("actor.id")
     )
     request_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     idempotency_key: Mapped[str] = mapped_column(Text, nullable=False)
@@ -88,3 +94,8 @@ class ExecutionPlan(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     error_code: Mapped[str | None] = mapped_column(Text)
     error_message: Mapped[str | None] = mapped_column(Text)
     committed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Milestone J worker lease / crash recovery
+    lease_owner: Mapped[str | None] = mapped_column(Text)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

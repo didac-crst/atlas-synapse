@@ -155,8 +155,8 @@ until Milestone M cutover.
 | Milestone | Capability | Status |
 | --- | --- | --- |
 | **H** | Governed knowledge ingestion | Design locked; **reassessed** — must consume universal prepare/commit (I); not a competing execution path. Contract: [knowledge-ingestion-v1.md](knowledge-ingestion-v1.md) |
-| **I** | Universal mutation lifecycle (prepare / commit / AssumptionSet) | Planned — [ADR-012](adr/ADR-012-universal-prepare-commit.md) |
-| **J** | Durable operations, single worker, notifications inbox | Planned — [ADR-013](adr/ADR-013-operations-and-notifications.md) |
+| **I** | Universal mutation lifecycle (prepare / commit / AssumptionSet) | Implemented on `next` — [ADR-012](adr/ADR-012-universal-prepare-commit.md) |
+| **J** | Durable operations, single worker, notifications inbox | Implemented on `feature/operations` — [ADR-013](adr/ADR-013-operations-and-notifications.md) |
 | **K** | TimeEvents (first functional extension) | Planned — after I/J spine |
 | **L** | Learning + curriculum management (PCA pilot; sync v1 primitives) | Planned — after K validates extensions |
 | **M** | Integrated validation + production cutover | Planned — [next-cutover.md](next-cutover.md) |

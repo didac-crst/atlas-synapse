@@ -265,6 +265,7 @@ class QualityRouteOutcome(StrEnum):
 class ExecutionPlanStatus(StrEnum):
     """Control-plane status for universal prepare/commit plans (ADR-012)."""
 
+    ACCEPTED = "accepted"
     PREPARING = "preparing"
     BLOCKED = "blocked"
     READY = "ready"
@@ -273,6 +274,16 @@ class ExecutionPlanStatus(StrEnum):
     STALE = "stale"
     FAILED = "failed"
     DISCARDED = "discarded"
+
+
+class NotificationKind(StrEnum):
+    """Control-plane notification kinds (ADR-013)."""
+
+    PLAN_COMMITTED = "plan_committed"
+    PLAN_FAILED = "plan_failed"
+    PLAN_STALE = "plan_stale"
+    PLAN_BLOCKED = "plan_blocked"
+    PLAN_UNAUTHORIZED = "plan_unauthorized"
 
 
 class ExecutionMode(StrEnum):
