@@ -19,19 +19,27 @@ from semantic_memory.db import get_db_session, reset_engine
 
 
 def pytest_configure() -> None:
-    # Force an isolated test database so integration tests do not mutate the
-    # compose/production semantic_memory database (alembic_version / schema).
-    # Override with TEST_DATABASE_URL when needed.
+    # Fail closed: tests may only use an allowlisted test database. Even if
+    # DATABASE_URL / secrets point at production, force a safe default and
+    # validate before any engine or alembic work.
+    os.environ["ATLAS_SYNAPSE_TEST_MODE"] = "1"
     os.environ["DATABASE_URL"] = os.environ.get(
         "TEST_DATABASE_URL",
         "postgresql+psycopg://semantic_memory:semantic_memory@localhost:5432/semantic_memory_test",
     )
+    from semantic_memory.db_safety import assert_test_database_url
+
+    assert_test_database_url(os.environ["DATABASE_URL"])
     # Production defaults fail closed; tests explicitly enable a local admin token.
     os.environ.setdefault("ADMIN_API_TOKEN", "test-admin-token")
 
 
 def _database_url() -> str:
-    return os.environ["DATABASE_URL"]
+    from semantic_memory.db_safety import assert_test_database_url
+
+    url = os.environ["DATABASE_URL"]
+    assert_test_database_url(url)
+    return url
 
 
 @pytest.fixture(scope="session")

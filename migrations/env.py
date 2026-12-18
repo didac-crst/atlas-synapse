@@ -19,7 +19,15 @@ target_metadata = Base.metadata
 
 
 def get_url() -> str:
-    return get_settings().sqlalchemy_database_uri
+    import os
+
+    url = get_settings().sqlalchemy_database_uri
+    # Pytest / ATLAS_SYNAPSE_TEST_MODE must never migrate production.
+    if os.environ.get("ATLAS_SYNAPSE_TEST_MODE") == "1":
+        from semantic_memory.db_safety import assert_test_database_url
+
+        assert_test_database_url(url)
+    return url
 
 
 def run_migrations_offline() -> None:
