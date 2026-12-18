@@ -79,6 +79,22 @@ class Settings(BaseSettings):
     semantic_review_timeout_seconds: float = Field(
         default=45.0, alias="SEMANTIC_REVIEW_TIMEOUT_SECONDS", gt=0
     )
+    semantic_review_transient_retries: int = Field(
+        default=2,
+        alias="SEMANTIC_REVIEW_TRANSIENT_RETRIES",
+        ge=0,
+        le=5,
+        description=(
+            "Extra attempts after the first call for transient network/5xx failures only. "
+            "Semantic rejections and invalid structured output are never retried."
+        ),
+    )
+    semantic_review_retry_backoff_seconds: float = Field(
+        default=0.5,
+        alias="SEMANTIC_REVIEW_RETRY_BACKOFF_SECONDS",
+        ge=0.0,
+        le=10.0,
+    )
     identity_review_mode: Literal["disabled", "mock", "shadow", "external"] = Field(
         default="disabled",
         alias="IDENTITY_REVIEW_MODE",
@@ -119,6 +135,32 @@ class Settings(BaseSettings):
         default="disabled",
         alias="EMBEDDING_MODE",
     )
+    knowledge_extraction_mode: Literal["deterministic", "external"] = Field(
+        default="deterministic",
+        alias="KNOWLEDGE_EXTRACTION_MODE",
+        description=(
+            "deterministic: structure-aware local classifier (CI default). "
+            "external: bounded OpenAI structured classifier for ambiguous fragments, "
+            "falling back to deterministic rules."
+        ),
+    )
+    knowledge_extraction_provider: str = Field(
+        default="openai", alias="KNOWLEDGE_EXTRACTION_PROVIDER"
+    )
+    knowledge_extraction_model: str = Field(
+        default="gpt-5.6-terra", alias="KNOWLEDGE_EXTRACTION_MODEL"
+    )
+    knowledge_extraction_api_key: str = Field(default="", alias="KNOWLEDGE_EXTRACTION_API_KEY")
+    knowledge_extraction_api_base: str = Field(
+        default="",
+        alias="KNOWLEDGE_EXTRACTION_API_BASE",
+    )
+    knowledge_extraction_max_output_tokens: int = Field(
+        default=800, alias="KNOWLEDGE_EXTRACTION_MAX_OUTPUT_TOKENS", ge=64, le=4000
+    )
+    knowledge_extraction_timeout_seconds: float = Field(
+        default=45.0, alias="KNOWLEDGE_EXTRACTION_TIMEOUT_SECONDS", gt=0
+    )
     mcp_transport: Literal["stdio", "http"] = Field(default="stdio", alias="MCP_TRANSPORT")
     mcp_max_inflight: int = Field(
         default=8,
@@ -146,6 +188,17 @@ class Settings(BaseSettings):
         description=(
             "Server-owned actor key injected into all MCP mutation envelopes. "
             "MCP clients must not guess or supply actor_key."
+        ),
+    )
+    mcp_response_budget_bytes: int = Field(
+        default=8 * 1024 * 1024,
+        alias="MCP_RESPONSE_BUDGET_BYTES",
+        ge=64 * 1024,
+        le=10 * 1024 * 1024,
+        description=(
+            "Max estimated MCP wire size (JSON × dual content/structuredContent) "
+            "for assert_batch responses. Below the OpenAI tunnel 10MiB hard limit. "
+            "Oversized full→compact→bounded; never flips a succeeded commit to failed."
         ),
     )
     http_host: str = Field(default="0.0.0.0", alias="HTTP_HOST")

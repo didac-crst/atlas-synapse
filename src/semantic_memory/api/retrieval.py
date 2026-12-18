@@ -13,6 +13,8 @@ from semantic_memory.db import get_db_session
 from semantic_memory.models.enums import EntityStatus, StatementStatus
 from semantic_memory.schemas.retrieval import (
     NeighborhoodResponse,
+    QueryObservationsRequest,
+    QueryObservationsResponse,
     RelevantContextRequest,
     RelevantContextResponse,
     SearchEntitiesRequest,
@@ -135,6 +137,7 @@ def search_semantic_memory(
     class_key: str | None = None,
     namespace_key: str = "core",
     include_conflicts: bool = True,
+    include_claims: bool = False,
     limit: int = Query(default=25, ge=1, le=100),
     as_of: datetime | None = None,
 ) -> SearchSemanticMemoryResponse:
@@ -145,6 +148,7 @@ def search_semantic_memory(
             class_key=class_key,
             namespace_key=namespace_key,
             include_conflicts=include_conflicts,
+            include_claims=include_claims,
             limit=limit,
             as_of=as_of,
         )
@@ -156,3 +160,11 @@ def get_relevant_context(
     request: RelevantContextRequest, session: DbSession
 ) -> RelevantContextResponse:
     return RetrievalService(session).get_relevant_context(request)
+
+
+@router.post("/observations/query", response_model=QueryObservationsResponse)
+def query_observations(
+    body: QueryObservationsRequest, session: DbSession
+) -> QueryObservationsResponse:
+    """Paginated typed Observation series (observationOf + type + value + unit)."""
+    return RetrievalService(session).query_observations(body)

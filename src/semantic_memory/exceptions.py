@@ -132,6 +132,14 @@ class UnknownBatchError(DomainError):
     error_code = "UNKNOWN_BATCH"
 
 
+class UnknownKnowledgeIngestionError(DomainError):
+    error_code = "UNKNOWN_KNOWLEDGE_INGESTION"
+
+
+class UnknownKnowledgeCandidateError(DomainError):
+    error_code = "UNKNOWN_KNOWLEDGE_CANDIDATE"
+
+
 class InvalidLiteralTypeError(DomainError):
     error_code = "INVALID_LITERAL_TYPE"
 
@@ -150,6 +158,22 @@ class InvalidStateTransitionError(DomainError):
 
 class ValidationFailedError(DomainError):
     error_code = "VALIDATION_FAILED"
+
+
+class UnsupportedSourceFormatError(DomainError):
+    error_code = "UNSUPPORTED_SOURCE_FORMAT"
+
+
+class KnowledgeExtractionConflictError(DomainError):
+    """Same candidate_key with incompatible staged payload on re-extraction."""
+
+    error_code = "KNOWLEDGE_EXTRACTION_CONFLICT"
+
+
+class OntologySeedConflictError(DomainError):
+    """Existing ontology key conflicts with required seed/extension semantics."""
+
+    error_code = "ONTOLOGY_SEED_CONFLICT"
 
 
 class DbConstraintError(DomainError):

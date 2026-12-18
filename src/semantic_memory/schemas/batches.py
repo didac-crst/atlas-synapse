@@ -101,9 +101,31 @@ class BatchStatementItem(BaseModel):
         return self
 
 
+class BatchResponseMode(StrEnum):
+    """How assert_batch projects results for transport.
+
+    ``compact`` is the default: counts, client_item_id→id maps, and full
+    diagnostic detail only for failures. ``full`` returns complete objects
+    (small batches / debugging). Oversize responses are auto-downgraded by the
+    server; that never changes the batch transaction outcome.
+    """
+
+    FULL = "full"
+    COMPACT = "compact"
+
+
 class AssertBatchRequest(MutationEnvelope):
     entities: list[BatchEntityItem] = Field(default_factory=list)
     statements: list[BatchStatementItem] = Field(default_factory=list)
+    response_mode: BatchResponseMode = Field(
+        default=BatchResponseMode.COMPACT,
+        description=(
+            "Result projection. compact (default): summary + id maps + failure "
+            "details. full: complete entity/statement objects. Prefer compact for "
+            "MCP/large batches. Dry-run id maps are provisional — commit must reuse "
+            "the original client_item_id payload, not dry-run UUIDs."
+        ),
+    )
 
     @model_validator(mode="after")
     def _non_empty(self) -> AssertBatchRequest:
@@ -136,6 +158,25 @@ class BatchItemResult(BaseModel):
     details: dict[str, Any] = Field(default_factory=dict)
 
 
+class BatchResultSummary(BaseModel):
+    entities_created: int = 0
+    entities_reused: int = 0
+    statements_created: int = 0
+    statements_reused: int = 0
+    rejected: int = 0
+    ambiguous: int = 0
+    ontology_required: int = 0
+    item_count: int = 0
+
+
+class BatchIdMapping(BaseModel):
+    """client_item_id → generated UUID for successful entity/statement items."""
+
+    client_item_id: str
+    id: uuid.UUID
+    outcome: BatchItemOutcome
+
+
 class AssertBatchResponse(BaseModel):
     batch_id: uuid.UUID
     status: BatchStatus
@@ -148,3 +189,24 @@ class AssertBatchResponse(BaseModel):
     dry_run: bool = False
     operation_mode: OperationMode = OperationMode.EXECUTE
     would_persist: bool | None = None
+    response_mode: BatchResponseMode = BatchResponseMode.FULL
+    summary: BatchResultSummary | None = None
+    entity_ids: list[BatchIdMapping] = Field(default_factory=list)
+    statement_ids: list[BatchIdMapping] = Field(default_factory=list)
+    identifiers_provisional: bool = Field(
+        default=False,
+        description=(
+            "True when ids come from a dry-run (rolled back). Do not treat them as "
+            "persisted; commit with the original client_item_id payload."
+        ),
+    )
+    response_truncated: bool = False
+    response_bytes: int | None = None
+    response_budget_bytes: int | None = None
+    retrieval: dict[str, Any] = Field(
+        default_factory=dict,
+        description=(
+            "Hints to recover outcome when the transport cannot deliver a full "
+            "body (batch_id, request_id, idempotency recovery)."
+        ),
+    )

@@ -19,6 +19,7 @@ from semantic_memory.models.capabilities import Capability
 from semantic_memory.models.enums import BatchStatus, EntityStatus
 from semantic_memory.repositories.batches import BatchRepository
 from semantic_memory.repositories.entities import EntityRepository
+from semantic_memory.config import get_settings
 from semantic_memory.schemas.batches import (
     AssertBatchRequest,
     AssertBatchResponse,
@@ -28,6 +29,7 @@ from semantic_memory.schemas.batches import (
 from semantic_memory.schemas.entities import CreateEntityRequest, ResolutionOutcome
 from semantic_memory.schemas.statements import AssertionOutcome, AssertStatementRequest
 from semantic_memory.services.actors import ActorService
+from semantic_memory.services.batch_response import apply_response_mode
 from semantic_memory.services.entities import EntityService
 from semantic_memory.services.identity_write import (
     CLARIFY_ERROR_CODE,
@@ -301,15 +303,18 @@ class BatchService:
                     "ambiguous": len(ambiguous),
                 },
             )
-            return AssertBatchResponse(
-                batch_id=batch.id,
-                status=BatchStatus.FAILED,
-                created=[],
-                reused=[],
-                ambiguous=ambiguous,
-                rejected=rejected,
-                ontology_required=ontology_required,
-                request_id=request.request_id,
+            return self._project_response(
+                request,
+                AssertBatchResponse(
+                    batch_id=batch.id,
+                    status=BatchStatus.FAILED,
+                    created=[],
+                    reused=[],
+                    ambiguous=ambiguous,
+                    rejected=rejected,
+                    ontology_required=ontology_required,
+                    request_id=request.request_id,
+                ),
             )
 
         self._batches.set_status(
@@ -321,15 +326,28 @@ class BatchService:
                 "reused": len(reused),
             },
         )
-        return AssertBatchResponse(
-            batch_id=batch.id,
-            status=BatchStatus.SUCCEEDED,
-            created=created,
-            reused=reused,
-            ambiguous=[],
-            rejected=[],
-            ontology_required=[],
-            request_id=request.request_id,
+        return self._project_response(
+            request,
+            AssertBatchResponse(
+                batch_id=batch.id,
+                status=BatchStatus.SUCCEEDED,
+                created=created,
+                reused=reused,
+                ambiguous=[],
+                rejected=[],
+                ontology_required=[],
+                request_id=request.request_id,
+            ),
+        )
+
+    def _project_response(
+        self, request: AssertBatchRequest, response: AssertBatchResponse
+    ) -> AssertBatchResponse:
+        budget = get_settings().mcp_response_budget_bytes
+        return apply_response_mode(
+            response,
+            requested_mode=request.response_mode,
+            budget_bytes=budget,
         )
 
     def _preload(self, request: AssertBatchRequest) -> _BatchPreload:

@@ -14,7 +14,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "d5e6f7a8b9c0"
-down_revision: str | Sequence[str] | None = "c2d3e4f5a6b7"
+down_revision: str | Sequence[str] | None = "f8a9b0c1d2e3"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

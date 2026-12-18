@@ -9,6 +9,10 @@ from sqlalchemy.orm import Session
 
 from semantic_memory.repositories.ontology import OntologyRepository
 from semantic_memory.seeding.bootstrap import bootstrap_system_ontology
+from semantic_memory.seeding.claim_ontology import (
+    CLAIM_BINDING_PREDICATE_KEYS,
+    CLAIM_CLASS_KEY,
+)
 from semantic_memory.seeding.ontology import (
     CORE_CLASSES,
     CORE_INHERITANCE,
@@ -64,6 +68,11 @@ def test_fresh_database_migrates_from_zero(alembic_cfg: Config) -> None:
         "ontology_semantic_review",
         "ontology_semantic_challenge",
         "memory_quality_issue",
+        "knowledge_ingestion",
+        "knowledge_candidate",
+        "knowledge_candidate_dependency",
+        "knowledge_ingestion_clarification",
+        "knowledge_ingestion_effect",
     }
     assert required_tables.issubset(set(inspector.get_table_names()))
 
@@ -78,7 +87,8 @@ def test_fresh_database_migrates_from_zero(alembic_cfg: Config) -> None:
             ),
             {"key": CORE_NAMESPACE_KEY},
         ).scalar_one()
-        assert class_count == len(CORE_CLASSES)
+        # Base core classes + Claim extension from d4e5f6a7b8c9.
+        assert class_count == len(CORE_CLASSES) + 1
 
         namespace_id = conn.execute(
             text("SELECT id FROM ontology_namespace WHERE key = :key"),
@@ -95,11 +105,9 @@ def test_seed_is_deterministic(db_session: Session) -> None:
     second = seed_core_ontology(db_session)
 
     assert first["namespace"] == CORE_NAMESPACE_KEY
-    assert first["class_count"] == len(CORE_CLASSES)
-    assert first["predicate_count"] == len(CORE_PREDICATES)
     assert second["created"] is False
-    assert second["class_count"] == len(CORE_CLASSES)
-    assert second["predicate_count"] == len(CORE_PREDICATES)
+    assert second["class_count"] == first["class_count"]
+    assert second["predicate_count"] == first["predicate_count"]
 
     class_keys = set(
         db_session.execute(
@@ -111,7 +119,9 @@ def test_seed_is_deterministic(db_session: Session) -> None:
             {"key": CORE_NAMESPACE_KEY},
         ).scalars()
     )
-    assert class_keys == set(CORE_CLASSES)
+    # Exact base core + Claim migration extension only (no arbitrary growth).
+    assert class_keys == set(CORE_CLASSES) | {CLAIM_CLASS_KEY}
+    assert first["class_count"] == len(class_keys)
 
     parent_links = set(
         db_session.execute(
@@ -123,7 +133,7 @@ def test_seed_is_deterministic(db_session: Session) -> None:
             )
         ).all()
     )
-    assert parent_links == set(CORE_INHERITANCE)
+    assert parent_links == set(CORE_INHERITANCE) | {(CLAIM_CLASS_KEY, "Thing")}
 
     predicate_keys = set(
         db_session.execute(
@@ -135,7 +145,10 @@ def test_seed_is_deterministic(db_session: Session) -> None:
             {"key": CORE_NAMESPACE_KEY},
         ).scalars()
     )
-    assert predicate_keys == {item[0] for item in CORE_PREDICATES}
+    assert predicate_keys == {item[0] for item in CORE_PREDICATES} | set(
+        CLAIM_BINDING_PREDICATE_KEYS
+    )
+    assert first["predicate_count"] == len(predicate_keys)
 
 
 def test_bootstrap_installs_identity_graph_predicates(db_session: Session) -> None:
@@ -147,3 +160,31 @@ def test_bootstrap_installs_identity_graph_predicates(db_session: Session) -> No
     assert first["identity_graph"]["created_predicates"] in {0, 3}
     second = bootstrap_system_ontology(db_session)
     assert second["identity_graph"]["created_predicates"] == 0
+
+
+def test_bootstrap_installs_claim_ontology(db_session: Session) -> None:
+    first = bootstrap_system_ontology(db_session)
+    ontology = OntologyRepository(db_session)
+    claim = ontology.get_class_by_key(namespace_key=CORE_NAMESPACE_KEY, class_key="Claim")
+    assert claim is not None
+    for key in (
+        "makesClaim",
+        "claimText",
+        "claimSubject",
+        "claimPredicateKey",
+        "claimObject",
+        "claimObjectString",
+        "epistemicKind",
+        "claimPolarity",
+        "claimStatus",
+        "claimDerivation",
+        "aboutEntity",
+    ):
+        row = ontology.get_predicate_by_key(namespace_key=CORE_NAMESPACE_KEY, predicate_key=key)
+        assert row is not None, f"missing claim predicate {key}"
+    # Migration already seeded Claim; ensure is a no-op.
+    assert first["claim"]["created_classes"] == 0
+    assert first["claim"]["created_predicates"] == 0
+    second = bootstrap_system_ontology(db_session)
+    assert second["claim"]["created_classes"] == 0
+    assert second["claim"]["created_predicates"] == 0

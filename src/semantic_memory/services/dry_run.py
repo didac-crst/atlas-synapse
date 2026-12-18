@@ -68,6 +68,9 @@ def annotate_dry_run_result[T: BaseModel](result: T) -> T:
         updates["operation_mode"] = OperationMode.DRY_RUN
     if "would_persist" in fields:
         updates["would_persist"] = infer_would_persist(result)
+    if "identifiers_provisional" in fields:
+        # Dry-run UUIDs are rolled back; commit must reuse client_item_id payloads.
+        updates["identifiers_provisional"] = True
     if "statement_action" in fields:
         inferred_action = infer_statement_action(result)
         updates["statement_action"] = inferred_action

@@ -377,7 +377,7 @@ See [retrieval-hybrid-v1.md](docs/retrieval-hybrid-v1.md).
 ## MCP surface
 
 Agents interact with semantic operations, not database primitives. The default
-ChatGPT catalog (`MCP_TOOL_SURFACE=agent`) is a **12-tool** intent-shaped surface;
+ChatGPT catalog (`MCP_TOOL_SURFACE=agent`) is a **22-tool** intent-shaped surface;
 `advanced` / `admin` / `all` expand visibility. Surfaces are UX, not authorization.
 
 Grouped by intent (full registry may include more; see the MCP contract):
@@ -423,6 +423,8 @@ Authoritative catalogs: [MCP contract](docs/mcp-contract.md) and
 - [MCP contract](docs/mcp-contract.md)
 - [MCP agent surface](docs/mcp-agent-surface.md)
 - [Hybrid retrieval v1](docs/retrieval-hybrid-v1.md)
+- [Memory quality v1](docs/memory-quality-v1.md)
+- [Knowledge ingestion v1](docs/knowledge-ingestion-v1.md) — design contract (Milestone H)
 - [Operations](docs/operations.md)
 - [Deployment](docs/deployment.md)
 - [Error catalog](docs/error-catalog.md)
