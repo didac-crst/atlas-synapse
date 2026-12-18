@@ -28,6 +28,7 @@ from semantic_memory.models.enums import (
     MemoryQualityIssueType,
     MemoryQualityResolution,
     MemoryQualitySeverity,
+    NotificationKind,
     OntologyChangeObjectType,
     OperationStatus,
     PlanOpType,
@@ -73,6 +74,7 @@ from semantic_memory.models.ontology import (
     OntologyPredicateRevision,
 )
 from semantic_memory.models.execution_plans import ExecutionPlan
+from semantic_memory.models.notifications import Notification
 from semantic_memory.models.operations import (
     Actor,
     IdempotencyRecord,
@@ -131,6 +133,8 @@ __all__ = [
     "MemoryQualityIssueType",
     "MemoryQualityResolution",
     "MemoryQualitySeverity",
+    "Notification",
+    "NotificationKind",
     "OntologyAlias",
     "OntologyChange",
     "OntologyChangeObjectType",

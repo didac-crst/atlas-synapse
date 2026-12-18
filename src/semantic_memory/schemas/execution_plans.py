@@ -70,6 +70,13 @@ class PrepareConstructedRequest(MutationEnvelope):
     execution_mode: ExecutionMode = ExecutionMode.SYNC
     commit_policy: CommitPolicy = CommitPolicy.EXPLICIT
     durable: bool = True
+    recipient_actor_key: str | None = Field(
+        default=None,
+        description=(
+            "Notification recipient actor key (U4). Defaults to initiator or "
+            "MUTATION_DEFAULT_NOTIFICATION_RECIPIENT_KEY."
+        ),
+    )
 
     @model_validator(mode="after")
     def _non_empty(self) -> PrepareConstructedRequest:

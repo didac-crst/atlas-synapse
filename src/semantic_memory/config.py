@@ -156,6 +156,28 @@ class Settings(BaseSettings):
         default_factory=lambda: [cap.value for cap in DEFAULT_AGENT_CAPABILITIES],
         alias="DEFAULT_ACTOR_CAPABILITIES",
     )
+    mutation_worker_enabled: bool = Field(default=True, alias="MUTATION_WORKER_ENABLED")
+    mutation_worker_lease_seconds: int = Field(
+        default=60, alias="MUTATION_WORKER_LEASE_SECONDS", ge=5, le=3600
+    )
+    mutation_worker_max_attempts: int = Field(
+        default=5, alias="MUTATION_WORKER_MAX_ATTEMPTS", ge=1, le=50
+    )
+    mutation_queue_max_accepted: int = Field(
+        default=100,
+        alias="MUTATION_QUEUE_MAX_ACCEPTED",
+        ge=1,
+        le=100000,
+        description="Backpressure: reject new async accepts above this queued depth.",
+    )
+    mutation_default_notification_recipient_key: str | None = Field(
+        default=None,
+        alias="MUTATION_DEFAULT_NOTIFICATION_RECIPIENT_KEY",
+        description=(
+            "Optional actor key used as notification recipient when the submitter "
+            "does not set recipient_actor_key (personal inbox principal)."
+        ),
+    )
 
     def validate_production_secrets(self) -> None:
         """Fail closed when production is missing required shared secrets."""
