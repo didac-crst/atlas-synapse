@@ -407,6 +407,21 @@ class EntityService:
                 },
                 request_id=str(request.request_id),
             )
+        from semantic_memory.repositories.time_events import TimeEventRepository
+
+        association_count = TimeEventRepository(self._session).count_for_entity(
+            request.source_entity_id
+        )
+        if association_count > 0:
+            raise ValidationFailedError(
+                "Entity has TimeEvent associations; reassign or remove them "
+                "before merge/delete (RESTRICT)",
+                details={
+                    "entity_id": str(request.source_entity_id),
+                    "time_event_association_count": association_count,
+                },
+                request_id=str(request.request_id),
+            )
         self._entities.acquire_merge_locks(
             entity_ids=[request.source_entity_id, request.target_entity_id]
         )

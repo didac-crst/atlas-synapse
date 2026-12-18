@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from datetime import datetime
 
 from sqlalchemy.orm import Session
 
@@ -86,6 +87,34 @@ def verify_assumptions(session: Session, assumptions: list[PlanAssumption]) -> s
                 if current != str(expected_revision):
                     return f"ontology_predicate_revision_changed:{predicate_id}"
 
+        elif item.kind == AssumptionKind.TIME_EVENT_EXISTS:
+            from semantic_memory.models.time_events import TimeEvent
+
+            time_event_id = uuid.UUID(str(details["time_event_id"]))
+            row = session.get(TimeEvent, time_event_id)
+            if row is None:
+                return f"time_event_missing:{time_event_id}"
+
+        elif item.kind == AssumptionKind.TIME_EVENT_UNCHANGED:
+            from semantic_memory.models.time_events import TimeEvent
+
+            time_event_id = uuid.UUID(str(details["time_event_id"]))
+            row = session.get(TimeEvent, time_event_id)
+            if row is None:
+                return f"time_event_missing:{time_event_id}"
+            expected = details.get("updated_at")
+            if expected is not None:
+                current = row.updated_at.isoformat()
+                # Compare instants, not string forms (offset vs Z).
+                try:
+                    expected_dt = datetime.fromisoformat(str(expected))
+                    if row.updated_at != expected_dt and current != str(expected):
+                        if abs((row.updated_at - expected_dt).total_seconds()) > 0:
+                            return f"time_event_changed:{time_event_id}"
+                except ValueError:
+                    if current != str(expected):
+                        return f"time_event_changed:{time_event_id}"
+
         else:
             return f"unknown_assumption_kind:{item.kind}"
 
@@ -151,6 +180,25 @@ def negative_external_ref_assumption(
     return PlanAssumption(
         kind=AssumptionKind.ENTITY_ABSENT_EXTERNAL_REF,
         details={"source_system": source_system, "external_id": external_id},
+    )
+
+
+def time_event_exists_assumption(time_event_id: uuid.UUID) -> PlanAssumption:
+    return PlanAssumption(
+        kind=AssumptionKind.TIME_EVENT_EXISTS,
+        details={"time_event_id": str(time_event_id)},
+    )
+
+
+def time_event_unchanged_assumption(
+    time_event_id: uuid.UUID, *, updated_at: datetime
+) -> PlanAssumption:
+    return PlanAssumption(
+        kind=AssumptionKind.TIME_EVENT_UNCHANGED,
+        details={
+            "time_event_id": str(time_event_id),
+            "updated_at": updated_at.isoformat(),
+        },
     )
 
 

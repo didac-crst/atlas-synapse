@@ -15,6 +15,7 @@ from semantic_memory.models.enums import (
     ExecutionMode,
     ExecutionPlanStatus,
     PlanOpType,
+    TimeEventPrecision,
 )
 from semantic_memory.schemas.common import MutationEnvelope
 from semantic_memory.schemas.entities import ExternalReferenceInput
@@ -62,11 +63,49 @@ class PlanStatementIntent(BaseModel):
         return self
 
 
+class PlanTimeEventIntent(BaseModel):
+    """Upsert or delete a TimeEvent with a final association set (ADR-014)."""
+
+    client_item_id: str = Field(min_length=1)
+    time_event_id: uuid.UUID | None = None
+    title: str | None = None
+    description: str | None = None
+    precision: TimeEventPrecision | None = None
+    start_at: datetime | None = None
+    end_at: datetime | None = None
+    year: int | None = None
+    month: int | None = None
+    day: int | None = None
+    entity_ids: list[uuid.UUID] = Field(default_factory=list)
+    entity_client_item_ids: list[str] = Field(default_factory=list)
+    source_id: uuid.UUID | None = None
+    expected_updated_at: datetime | None = None
+    delete: bool = False
+
+    @model_validator(mode="after")
+    def _validate_intent(self) -> PlanTimeEventIntent:
+        if self.delete:
+            if self.time_event_id is None:
+                raise ValueError("delete requires time_event_id")
+            return self
+        if not self.title or self.precision is None:
+            raise ValueError("upsert requires title and precision")
+        refs = list(self.entity_ids) + list(self.entity_client_item_ids)
+        if not refs:
+            raise ValueError("TimeEvent requires at least one entity association")
+        if len(self.entity_ids) != len(set(self.entity_ids)):
+            raise ValueError("entity_ids must be unique")
+        if len(self.entity_client_item_ids) != len(set(self.entity_client_item_ids)):
+            raise ValueError("entity_client_item_ids must be unique")
+        return self
+
+
 class PrepareConstructedRequest(MutationEnvelope):
     """Constructed multi-op intent (assert_batch-shaped) for prepare."""
 
     entities: list[PlanEntityIntent] = Field(default_factory=list)
     statements: list[PlanStatementIntent] = Field(default_factory=list)
+    time_events: list[PlanTimeEventIntent] = Field(default_factory=list)
     execution_mode: ExecutionMode = ExecutionMode.SYNC
     commit_policy: CommitPolicy = CommitPolicy.EXPLICIT
     durable: bool = True
@@ -80,10 +119,13 @@ class PrepareConstructedRequest(MutationEnvelope):
 
     @model_validator(mode="after")
     def _non_empty(self) -> PrepareConstructedRequest:
-        if not self.entities and not self.statements:
-            raise ValueError("Prepare request must include at least one entity or statement")
+        if not self.entities and not self.statements and not self.time_events:
+            raise ValueError(
+                "Prepare request must include at least one entity, statement, or time_event"
+            )
         ids = [item.client_item_id for item in self.entities]
         ids += [item.client_item_id for item in self.statements]
+        ids += [item.client_item_id for item in self.time_events]
         if len(ids) != len(set(ids)):
             raise ValueError("client_item_id values must be unique within a prepare request")
         return self

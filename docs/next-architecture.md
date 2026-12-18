@@ -80,19 +80,38 @@ See [ADR-013](adr/ADR-013-operations-and-notifications.md).
 
 ## TimeEvents (Milestone K) — first functional extension
 
-See [ADR-014](adr/ADR-014-ulkm-vs-operational-tables.md).
+See [ADR-014](adr/ADR-014-ulkm-vs-operational-tables.md) (**revised 2026-12-18** —
+supersedes the 1:1 ULKM Event extension draft).
+
+TimeEvents are an **independent functional dimension**, not a mandatory
+canonical ULKM entity and not a 1:1 extension row on `Event`.
 
 | Concern | Store |
 | --- | --- |
-| Event meaning, participants, title | ULKM `Event` + predicates |
-| Occurrence precision + indexed window query | Extension `time_event` |
+| Semantic event meaning / typed graph | ULKM `Event` + predicates (**optional**) |
+| Calendar record (title, description, bounds, precision, audit) | Functional `time_event` (own PK) |
+| “Concerns” link (N:N) | Functional `time_event_entity` (`time_event_id`, `entity_id`) |
 | Statement validity / asserted_at | ULKM only (never as occurrence index) |
 
-Reads: extension query → entity ids → `get_relevant_context`.  
-Observations are not auto-registered on the calendar index.
+**Model invariants**
 
-Precision enum: `year` | `month` | `day` | `datetime` with half-open normalized
-bounds (extension-primary). Soft metadata alone is insufficient.
+- N:N concerns links; **no** duplicated TimeEvent rows per entity.
+- Association = untyped functional “concerns” (v1).
+- **Asymmetric cardinality:** entity may have 0 TimeEvents; each TimeEvent
+  must have **≥1** entity association at commit (orphans forbidden).
+- ULKM `Event` is optional; any entity type may be associated.
+- `time_event` is authoritative for occurrence, title, and description — not a
+  ULKM projection; no auto-sync of titles.
+- Entity hard-delete: **RESTRICT** while associations exist (resolve in prepare).
+- TimeEvent hard-delete: cascade association rows only.
+- Writes via prepare/commit; MCP + HTTP exposed.
+
+**Queries:** temporal, by `entity_id`, and combined. Read path: functional
+filter → TimeEvent (+ entity ids) → optional ULKM expansion.  
+Observations are not auto-registered.
+
+Precision: `year` | `month` | `day` | `datetime` with half-open bounds + GiST
+range index (validate with query plans).
 
 ## Learning (Milestone L)
 
@@ -172,7 +191,7 @@ migrate internals.
 | U2 | Job lease / heartbeat | Tuned with PCA bench (Milestone J) |
 | U3 | `get_operation` vs `get_changeset` | One resource; alias allowed |
 | **U4** | Notifications | Distinguish `initiated_by` (actor), `recipient` (who should be informed — e.g. owner Person or shared inbox principal), and `acknowledged_by`. Personal inbox must be readable by authorized assistants (e.g. Trim) regardless of which agent initiated the work. |
-| U5 | TimeEvents write API | Thin upsert via auto prepare+commit |
+| U5 | TimeEvents write API | Thin upsert/delete of `time_event` + association set via auto prepare+commit; final state must keep ≥1 association (or delete the TimeEvent) |
 | U6 | Plan storage | New `execution_plan*` tables; KI does not own the plan store |
 
 ### Reuse (non-negotiable)

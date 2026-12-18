@@ -14,12 +14,14 @@ from semantic_memory.models.execution_plans import ExecutionPlan
 from semantic_memory.repositories.entities import EntityRepository
 from semantic_memory.repositories.ontology import OntologyRepository
 from semantic_memory.schemas.entities import ResolutionOutcome
+from semantic_memory.repositories.time_events import TimeEventRepository
 from semantic_memory.schemas.execution_plans import (
     PlanAssumption,
     PlanBlocker,
     PlanEntityIntent,
     PlanOp,
     PlanStatementIntent,
+    PlanTimeEventIntent,
     PrepareConstructedRequest,
 )
 from semantic_memory.services.identity import IdentityService
@@ -31,7 +33,10 @@ from semantic_memory.services.mutation_plan.assumptions import (
     negative_name_class_assumption,
     ontology_class_assumption,
     ontology_predicate_assumption,
+    time_event_exists_assumption,
+    time_event_unchanged_assumption,
 )
+from semantic_memory.services.time_events.bounds import normalize_occurrence
 
 
 class PrepareEngine:
@@ -40,6 +45,7 @@ class PrepareEngine:
         self._entities = EntityRepository(session)
         self._ontology = OntologyRepository(session)
         self._identity = IdentityService(session)
+        self._time_events = TimeEventRepository(session)
 
     def prepare_constructed(
         self,
@@ -65,6 +71,15 @@ class PrepareEngine:
         for statement_item in request.statements:
             self._prepare_statement(
                 statement_item,
+                ops=ops,
+                assumptions=assumptions,
+                blockers=blockers,
+                client_id_map=client_id_map,
+            )
+
+        for time_event_item in request.time_events:
+            self._prepare_time_event(
+                time_event_item,
                 ops=ops,
                 assumptions=assumptions,
                 blockers=blockers,
@@ -298,6 +313,157 @@ class PrepareEngine:
                 op_type=PlanOpType.ASSERT_STATEMENT,
                 client_item_id=item.client_item_id,
                 payload=payload,
+            )
+        )
+
+    def _prepare_time_event(
+        self,
+        item: PlanTimeEventIntent,
+        *,
+        ops: list[PlanOp],
+        assumptions: list[PlanAssumption],
+        blockers: list[PlanBlocker],
+        client_id_map: dict[str, uuid.UUID],
+    ) -> None:
+        if item.delete:
+            assert item.time_event_id is not None
+            existing = self._time_events.get(item.time_event_id)
+            if existing is None:
+                blockers.append(
+                    PlanBlocker(
+                        client_item_id=item.client_item_id,
+                        error_code="UNKNOWN_TIME_EVENT",
+                        message="Unknown TimeEvent",
+                        details={"time_event_id": str(item.time_event_id)},
+                    )
+                )
+                return
+            assumptions.append(time_event_exists_assumption(item.time_event_id))
+            if item.expected_updated_at is not None:
+                assumptions.append(
+                    time_event_unchanged_assumption(
+                        item.time_event_id, updated_at=item.expected_updated_at
+                    )
+                )
+            client_id_map[item.client_item_id] = item.time_event_id
+            ops.append(
+                PlanOp(
+                    op_type=PlanOpType.DELETE_TIME_EVENT,
+                    client_item_id=item.client_item_id,
+                    payload={"time_event_id": str(item.time_event_id)},
+                )
+            )
+            return
+
+        resolved_entity_ids: list[uuid.UUID] = []
+        for entity_id in item.entity_ids:
+            row = self._entities.get(entity_id)
+            if row is None:
+                blockers.append(
+                    PlanBlocker(
+                        client_item_id=item.client_item_id,
+                        error_code="UNKNOWN_ENTITY",
+                        message="Associated entity not found",
+                        details={"entity_id": str(entity_id)},
+                    )
+                )
+                continue
+            assumptions.append(entity_active_assumption(entity_id))
+            resolved_entity_ids.append(entity_id)
+        for client_item_id in item.entity_client_item_ids:
+            if client_item_id not in client_id_map:
+                blockers.append(
+                    PlanBlocker(
+                        client_item_id=item.client_item_id,
+                        error_code="UNKNOWN_ENTITY_REF",
+                        message=(
+                            "entity_client_item_id not allocated in this plan "
+                            f"({client_item_id})"
+                        ),
+                        details={"entity_client_item_id": client_item_id},
+                    )
+                )
+                continue
+            resolved_entity_ids.append(client_id_map[client_item_id])
+
+        # Deduplicate while preserving order
+        seen: set[uuid.UUID] = set()
+        unique_ids: list[uuid.UUID] = []
+        for entity_id in resolved_entity_ids:
+            if entity_id in seen:
+                continue
+            seen.add(entity_id)
+            unique_ids.append(entity_id)
+
+        if not unique_ids and not blockers:
+            blockers.append(
+                PlanBlocker(
+                    client_item_id=item.client_item_id,
+                    error_code="TIME_EVENT_NO_ENTITIES",
+                    message="TimeEvent requires at least one entity association",
+                    details={},
+                )
+            )
+            return
+        if blockers:
+            return
+
+        try:
+            bounds = normalize_occurrence(
+                precision=item.precision,  # type: ignore[arg-type]
+                start_at=item.start_at,
+                end_at=item.end_at,
+                year=item.year,
+                month=item.month,
+                day=item.day,
+            )
+        except Exception as exc:  # noqa: BLE001 — ValidationFailedError or ValueError
+            blockers.append(
+                PlanBlocker(
+                    client_item_id=item.client_item_id,
+                    error_code="INVALID_TIME_EVENT_BOUNDS",
+                    message=str(getattr(exc, "message", None) or exc),
+                    details=getattr(exc, "details", {}) or {},
+                )
+            )
+            return
+
+        if item.time_event_id is not None:
+            existing = self._time_events.get(item.time_event_id)
+            if existing is None:
+                blockers.append(
+                    PlanBlocker(
+                        client_item_id=item.client_item_id,
+                        error_code="UNKNOWN_TIME_EVENT",
+                        message="Unknown TimeEvent",
+                        details={"time_event_id": str(item.time_event_id)},
+                    )
+                )
+                return
+            assumptions.append(time_event_exists_assumption(item.time_event_id))
+            token = item.expected_updated_at or existing.updated_at
+            assumptions.append(
+                time_event_unchanged_assumption(item.time_event_id, updated_at=token)
+            )
+            time_event_id = item.time_event_id
+        else:
+            time_event_id = uuid.uuid4()
+
+        client_id_map[item.client_item_id] = time_event_id
+        ops.append(
+            PlanOp(
+                op_type=PlanOpType.UPSERT_TIME_EVENT,
+                client_item_id=item.client_item_id,
+                payload={
+                    "time_event_id": str(time_event_id),
+                    "title": item.title,
+                    "description": item.description,
+                    "precision": bounds.precision.value,
+                    "start_at": bounds.start_at.isoformat(),
+                    "end_at": bounds.end_at.isoformat(),
+                    "entity_ids": [str(eid) for eid in unique_ids],
+                    "source_id": None if item.source_id is None else str(item.source_id),
+                },
             )
         )
 

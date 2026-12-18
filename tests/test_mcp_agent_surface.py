@@ -19,7 +19,7 @@ def test_agent_surface_is_small_and_intent_shaped() -> None:
     tools = build_mcp_tools(settings=Settings(mcp_tool_surface="agent"))
     names = {tool.name for tool in tools}
     assert names == set(AGENT_TOOL_NAMES)
-    assert len(names) == 27
+    assert len(names) == 31
     assert "search_memory" in names
     assert "get_ontology_proposal" in names
     assert "get_proposal" not in names  # advanced alias only — no agent duplicate
@@ -34,6 +34,10 @@ def test_agent_surface_is_small_and_intent_shaped() -> None:
     assert "get_changeset" in names
     assert "get_notifications" in names
     assert "acknowledge_notifications" in names
+    assert "get_time_events" in names
+    assert "get_time_event_context" in names
+    assert "upsert_time_event" in names
+    assert "delete_time_event" in names
     assert "challenge_ontology_review" in names
     assert "correct_statement" in names
     assert "retract_statement" in names

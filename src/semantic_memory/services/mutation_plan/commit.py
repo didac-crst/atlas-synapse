@@ -93,6 +93,8 @@ class CommitEngine:
 
         created_entity_ids: list[str] = []
         created_statement_ids: list[str] = []
+        upserted_time_event_ids: list[str] = []
+        deleted_time_event_ids: list[str] = []
         try:
             with self._session.begin_nested():
                 for index, raw_op in enumerate(plan.ops_json):
@@ -105,6 +107,14 @@ class CommitEngine:
                             op.payload, actor_id=actor_id
                         )
                         created_statement_ids.append(str(statement_id))
+                    elif op.op_type == PlanOpType.UPSERT_TIME_EVENT:
+                        time_event_id = self._apply_upsert_time_event(
+                            op.payload, actor_id=actor_id
+                        )
+                        upserted_time_event_ids.append(str(time_event_id))
+                    elif op.op_type == PlanOpType.DELETE_TIME_EVENT:
+                        time_event_id = self._apply_delete_time_event(op.payload)
+                        deleted_time_event_ids.append(str(time_event_id))
                     else:
                         raise ValidationFailedError(
                             f"Unsupported plan op: {op.op_type}",
@@ -133,6 +143,8 @@ class CommitEngine:
             plan.result_json = {
                 "created_entity_ids": [],
                 "created_statement_ids": [],
+                "upserted_time_event_ids": [],
+                "deleted_time_event_ids": [],
                 "rolled_back": True,
             }
             self._session.flush()
@@ -147,6 +159,8 @@ class CommitEngine:
         plan.result_json = {
             "created_entity_ids": created_entity_ids,
             "created_statement_ids": created_statement_ids,
+            "upserted_time_event_ids": upserted_time_event_ids,
+            "deleted_time_event_ids": deleted_time_event_ids,
         }
         self._session.flush()
         return plan
@@ -305,3 +319,47 @@ class CommitEngine:
                 details={"predicate_id": str(predicate_id)},
             )
         return ValueKind(revision.value_kind)
+
+    def _apply_upsert_time_event(
+        self, payload: dict[str, Any], *, actor_id: uuid.UUID
+    ) -> uuid.UUID:
+        from semantic_memory.models.enums import TimeEventPrecision
+        from semantic_memory.repositories.time_events import TimeEventRepository
+        from semantic_memory.services.time_events.bounds import OccurrenceBounds
+
+        time_event_id = uuid.UUID(str(payload["time_event_id"]))
+        entity_ids = [uuid.UUID(str(item)) for item in payload["entity_ids"]]
+        if not entity_ids:
+            raise ValidationFailedError(
+                "TimeEvent commit requires at least one entity association",
+                details={"time_event_id": str(time_event_id)},
+            )
+        for entity_id in entity_ids:
+            row = self._entities.get(entity_id)
+            if row is None:
+                raise _StaleDuringApply(f"entity_not_active:{entity_id}")
+        bounds = OccurrenceBounds(
+            precision=TimeEventPrecision(str(payload["precision"])),
+            start_at=datetime.fromisoformat(str(payload["start_at"])),
+            end_at=datetime.fromisoformat(str(payload["end_at"])),
+        )
+        source_id = (
+            None if payload.get("source_id") is None else uuid.UUID(str(payload["source_id"]))
+        )
+        TimeEventRepository(self._session).upsert(
+            time_event_id=time_event_id,
+            title=str(payload["title"]),
+            description=payload.get("description"),
+            bounds=bounds,
+            actor_id=actor_id,
+            source_id=source_id,
+            entity_ids=entity_ids,
+        )
+        return time_event_id
+
+    def _apply_delete_time_event(self, payload: dict[str, Any]) -> uuid.UUID:
+        from semantic_memory.repositories.time_events import TimeEventRepository
+
+        time_event_id = uuid.UUID(str(payload["time_event_id"]))
+        TimeEventRepository(self._session).delete(time_event_id)
+        return time_event_id
