@@ -764,3 +764,78 @@ class OperationsMCPTools:
                 )
             ),
         )
+
+
+class TimeEventsMCPTools:
+    """Functional TimeEvents domain (Milestone K / ADR-014)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def upsert_time_event(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from semantic_memory.schemas.time_events import UpsertTimeEventRequest
+        from semantic_memory.services.time_events import TimeEventService
+
+        return _run_mutation(
+            self._session,
+            payload,
+            lambda p: TimeEventService(self._session).upsert(
+                UpsertTimeEventRequest.model_validate(p)
+            ),
+        )
+
+    def delete_time_event(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from pydantic import BaseModel
+
+        from semantic_memory.schemas.time_events import DeleteTimeEventRequest
+        from semantic_memory.services.time_events import TimeEventService
+
+        class _Deleted(BaseModel):
+            deleted: bool = True
+
+        return _run_mutation(
+            self._session,
+            payload,
+            lambda p: (
+                TimeEventService(self._session).delete(DeleteTimeEventRequest.model_validate(p)),
+                _Deleted(),
+            )[1],
+        )
+
+    def get_time_events(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from semantic_memory.schemas.time_events import ListTimeEventsRequest
+        from semantic_memory.services.time_events import TimeEventService
+
+        try:
+            prepared = prepare_mcp_mutation_payload(self._session, payload)
+            req = ListTimeEventsRequest.model_validate(prepared)
+            rows = TimeEventService(self._session).list(req)
+            return {"time_events": [row.model_dump(mode="json") for row in rows]}
+        except DomainError as exc:
+            return _error(exc)
+        except (ValidationError, ValueError) as exc:
+            return _error(
+                ValidationFailedError(
+                    "Request validation failed",
+                    details={"error": str(exc)},
+                )
+            )
+
+    def get_time_event_context(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from semantic_memory.schemas.time_events import GetTimeEventRequest
+        from semantic_memory.services.time_events import TimeEventService
+
+        try:
+            prepared = prepare_mcp_mutation_payload(self._session, payload)
+            req = GetTimeEventRequest.model_validate(prepared)
+            view = TimeEventService(self._session).get(req)
+            return view.model_dump(mode="json")
+        except DomainError as exc:
+            return _error(exc)
+        except (ValidationError, ValueError) as exc:
+            return _error(
+                ValidationFailedError(
+                    "Request validation failed",
+                    details={"error": str(exc)},
+                )
+            )

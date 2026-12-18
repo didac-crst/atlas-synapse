@@ -17,6 +17,6 @@ ADRs record durable architecture decisions and deviations from the baseline. New
 | [011](ADR-011-python-postgresql-technology-baseline.md) | Python / PostgreSQL baseline | accepted |
 | [012](ADR-012-universal-prepare-commit.md) | Universal prepare/commit mutation lifecycle | accepted (design; impl on `next`) |
 | [013](ADR-013-operations-and-notifications.md) | Durable operations and notifications | accepted (design; impl on `next`) |
-| [014](ADR-014-ulkm-vs-operational-tables.md) | ULKM vs functional extensions / control-plane tables | accepted (design; impl on `next`) |
+| [014](ADR-014-ulkm-vs-operational-tables.md) | ULKM vs functional extensions / control-plane tables | accepted (TimeEvents N:N ≥1 assoc; K on `feature/time-events`) |
 
 Contract overview for milestones I–M: [next-architecture.md](../next-architecture.md).

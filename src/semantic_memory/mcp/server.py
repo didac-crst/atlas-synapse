@@ -25,6 +25,7 @@ from semantic_memory.mcp.tools import (
     OperationsMCPTools,
     RetrievalMCPTools,
     StatementMCPTools,
+    TimeEventsMCPTools,
 )
 from semantic_memory.schemas.execution_plans import (
     CommitPlanRequest,
@@ -33,6 +34,12 @@ from semantic_memory.schemas.execution_plans import (
 from semantic_memory.schemas.notifications import (
     AcknowledgeNotificationsRequest,
     ListNotificationsRequest,
+)
+from semantic_memory.schemas.time_events import (
+    DeleteTimeEventRequest,
+    GetTimeEventRequest,
+    ListTimeEventsRequest,
+    UpsertTimeEventRequest,
 )
 from semantic_memory.runtime_info import runtime_config
 from semantic_memory.schemas.batches import AssertBatchRequest
@@ -472,6 +479,36 @@ def build_all_mcp_tools() -> list[ToolSpec]:
                 payload
             ),
             request_model=AcknowledgeNotificationsRequest,
+            surface=McpToolSurface.AGENT,
+        ),
+        _payload_tool(
+            "get_time_events",
+            "List TimeEvents by temporal window and/or concerned entity_id "
+            "(functional domain; not ULKM Event statements).",
+            lambda session, payload: TimeEventsMCPTools(session).get_time_events(payload),
+            request_model=ListTimeEventsRequest,
+            surface=McpToolSurface.AGENT,
+        ),
+        _payload_tool(
+            "get_time_event_context",
+            "Get one TimeEvent with its concerned entity_ids.",
+            lambda session, payload: TimeEventsMCPTools(session).get_time_event_context(payload),
+            request_model=GetTimeEventRequest,
+            surface=McpToolSurface.AGENT,
+        ),
+        _payload_tool(
+            "upsert_time_event",
+            "Create or update a TimeEvent and replace its entity association set "
+            "(≥1 entity required). Atomic via prepare/commit.",
+            lambda session, payload: TimeEventsMCPTools(session).upsert_time_event(payload),
+            request_model=UpsertTimeEventRequest,
+            surface=McpToolSurface.AGENT,
+        ),
+        _payload_tool(
+            "delete_time_event",
+            "Hard-delete a TimeEvent (cascades association rows only).",
+            lambda session, payload: TimeEventsMCPTools(session).delete_time_event(payload),
+            request_model=DeleteTimeEventRequest,
             surface=McpToolSurface.AGENT,
         ),
         _payload_tool(

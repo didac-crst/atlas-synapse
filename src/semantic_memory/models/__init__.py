@@ -45,6 +45,7 @@ from semantic_memory.models.enums import (
     OntologyChangeObjectType,
     OperationStatus,
     PlanOpType,
+    TimeEventPrecision,
     ProposalStatus,
     ProposalType,
     QualityRouteOutcome,
@@ -95,6 +96,7 @@ from semantic_memory.models.ontology import (
 )
 from semantic_memory.models.execution_plans import ExecutionPlan
 from semantic_memory.models.notifications import Notification
+from semantic_memory.models.time_events import TimeEvent, TimeEventEntity
 from semantic_memory.models.operations import (
     Actor,
     IdempotencyRecord,
@@ -197,6 +199,9 @@ __all__ = [
     "WriteClarificationResolution",
     "OperationStatus",
     "PlanOpType",
+    "TimeEvent",
+    "TimeEventEntity",
+    "TimeEventPrecision",
     "ProposalStatus",
     "ProposalType",
     "QualityRouteOutcome",

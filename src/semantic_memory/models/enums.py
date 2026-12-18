@@ -403,6 +403,8 @@ class CommitPolicy(StrEnum):
 class PlanOpType(StrEnum):
     CREATE_ENTITY = "create_entity"
     ASSERT_STATEMENT = "assert_statement"
+    UPSERT_TIME_EVENT = "upsert_time_event"
+    DELETE_TIME_EVENT = "delete_time_event"
 
 
 class AssumptionKind(StrEnum):
@@ -411,3 +413,14 @@ class AssumptionKind(StrEnum):
     ENTITY_ABSENT_EXTERNAL_REF = "entity_absent_external_ref"
     ONTOLOGY_CLASS = "ontology_class"
     ONTOLOGY_PREDICATE = "ontology_predicate"
+    TIME_EVENT_EXISTS = "time_event_exists"
+    TIME_EVENT_UNCHANGED = "time_event_unchanged"
+
+
+class TimeEventPrecision(StrEnum):
+    """Occurrence precision for functional TimeEvents (ADR-014)."""
+
+    YEAR = "year"
+    MONTH = "month"
+    DAY = "day"
+    DATETIME = "datetime"

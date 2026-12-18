@@ -156,8 +156,8 @@ until Milestone M cutover.
 | --- | --- | --- |
 | **H** | Governed knowledge ingestion | Design locked; **reassessed** — must consume universal prepare/commit (I); not a competing execution path. Contract: [knowledge-ingestion-v1.md](knowledge-ingestion-v1.md) |
 | **I** | Universal mutation lifecycle (prepare / commit / AssumptionSet) | Implemented on `next` — [ADR-012](adr/ADR-012-universal-prepare-commit.md) |
-| **J** | Durable operations, single worker, notifications inbox | Implemented on `feature/operations` — [ADR-013](adr/ADR-013-operations-and-notifications.md) |
-| **K** | TimeEvents (first functional extension) | Planned — after I/J spine |
+| **J** | Durable operations, single worker, notifications inbox | Implemented on `next` — [ADR-013](adr/ADR-013-operations-and-notifications.md) |
+| **K** | TimeEvents (N:N, min 1 association) | Implemented on `feature/time-events` — [ADR-014](adr/ADR-014-ulkm-vs-operational-tables.md) |
 | **L** | Learning + curriculum management (PCA pilot; sync v1 primitives) | Planned — after K validates extensions |
 | **M** | Integrated validation + production cutover | Planned — [next-cutover.md](next-cutover.md) |
 
@@ -183,9 +183,9 @@ Optional UI / advanced retrieval remain demand-driven as before.
 - Milestone F: phases 15a–15b feedback + admin inspection. — Done.
 - Milestone G: post-15b identity, dry-run, clarification, MCP surfaces, hybrid retrieval (#11–#15). — Done.
 - Milestone H: governed knowledge ingestion — Design locked; integrate via Milestone I engine.
-- Milestone I: universal mutation lifecycle — Planned (`next`).
-- Milestone J: durable operations and notifications — Planned (`next`).
-- Milestone K: TimeEvents — Planned (`next`).
+- Milestone I: universal mutation lifecycle — Implemented (`next`).
+- Milestone J: durable operations and notifications — Implemented (`next`).
+- Milestone K: TimeEvents (N:N, ≥1 association) — Implemented (`feature/time-events` → `next`).
 - Milestone L: Learning and curriculum management — Planned (`next`).
 - Milestone M: integrated validation and production cutover — Planned.
 
