@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from semantic_memory.exceptions import DomainError, ValidationFailedError
@@ -22,10 +22,19 @@ from semantic_memory.models.execution_plans import ExecutionPlan
 from semantic_memory.repositories.entities import EntityRepository
 from semantic_memory.repositories.ontology import OntologyRepository
 from semantic_memory.repositories.statements import StatementRepository
+from semantic_memory.schemas.entities import ResolutionOutcome
 from semantic_memory.schemas.execution_plans import PlanAssumption, PlanOp
+from semantic_memory.services.identity import IdentityService
 from semantic_memory.services.mutation_plan.assumptions import verify_assumptions
 from semantic_memory.validation.literals import normalize_object_identity
-from semantic_memory.validation.normalization import normalize_text
+
+
+class _StaleDuringApply(Exception):
+    """Internal: assumption broken under lock after prepare-time verify."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
 
 
 class CommitEngine:
@@ -34,6 +43,9 @@ class CommitEngine:
         self._entities = EntityRepository(session)
         self._statements = StatementRepository(session)
         self._ontology = OntologyRepository(session)
+        self._identity = IdentityService(session)
+        # Test-only hook: raise after N successful ops inside the apply savepoint.
+        self.fail_after_ops: int | None = None
 
     def commit(self, plan: ExecutionPlan, *, actor_id: uuid.UUID) -> ExecutionPlan:
         if plan.status == ExecutionPlanStatus.COMMITTED.value:
@@ -44,11 +56,13 @@ class CommitEngine:
                 details={"plan_id": str(plan.id), "status": plan.status},
             )
 
-        # Serialize commit for this plan row.
+        # Serialize commit for this plan row. populate_existing avoids returning a
+        # stale identity-map instance after a concurrent committer finished.
         locked = self._session.scalar(
             select(ExecutionPlan)
             .where(ExecutionPlan.id == plan.id)
             .with_for_update()
+            .execution_options(populate_existing=True)
         )
         if locked is None:
             raise ValidationFailedError(
@@ -81,7 +95,7 @@ class CommitEngine:
         created_statement_ids: list[str] = []
         try:
             with self._session.begin_nested():
-                for raw_op in plan.ops_json:
+                for index, raw_op in enumerate(plan.ops_json):
                     op = PlanOp.model_validate(raw_op)
                     if op.op_type == PlanOpType.CREATE_ENTITY:
                         entity_id = self._apply_create_entity(op.payload, actor_id=actor_id)
@@ -96,6 +110,15 @@ class CommitEngine:
                             f"Unsupported plan op: {op.op_type}",
                             details={"op_type": op.op_type},
                         )
+                    if self.fail_after_ops is not None and index + 1 >= self.fail_after_ops:
+                        raise RuntimeError("injected_commit_failure")
+        except _StaleDuringApply as exc:
+            plan.status = ExecutionPlanStatus.STALE.value
+            plan.error_code = "STALE_ASSUMPTIONS"
+            plan.error_message = exc.reason
+            plan.result_json = {"stale_reason": exc.reason}
+            self._session.flush()
+            return plan
         except DomainError as exc:
             plan.status = ExecutionPlanStatus.FAILED.value
             plan.error_code = exc.error_code
@@ -107,7 +130,14 @@ class CommitEngine:
             plan.status = ExecutionPlanStatus.FAILED.value
             plan.error_code = "COMMIT_FAILED"
             plan.error_message = str(exc)
+            plan.result_json = {
+                "created_entity_ids": [],
+                "created_statement_ids": [],
+                "rolled_back": True,
+            }
             self._session.flush()
+            if str(exc) == "injected_commit_failure":
+                return plan
             raise
 
         plan.status = ExecutionPlanStatus.COMMITTED.value
@@ -130,14 +160,23 @@ class CommitEngine:
         if existing is not None:
             return existing.id
 
-        # Lock identity create path similarly to EntityService.
-        material = f"entity-create:{normalize_text(str(payload['canonical_name']))}:{class_id}"
-        digest = __import__("hashlib").sha256(material.encode()).digest()[:8]
-        lock_key = int.from_bytes(digest, byteorder="big", signed=False) % (2**63)
-        self._session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": lock_key})
+        canonical_name = str(payload["canonical_name"])
+        # Serialize identity create path and re-check negative assumption under lock.
+        self._entities.acquire_identity_lock(
+            class_id=class_id, canonical_name=canonical_name
+        )
+        resolution = self._identity.resolve(
+            canonical_name=canonical_name,
+            class_id=class_id,
+            adjudicate=False,
+        )
+        if resolution.outcome != ResolutionOutcome.CREATE:
+            raise _StaleDuringApply(
+                f"entity_now_exists_under_lock:{canonical_name}:{payload.get('class_key')}"
+            )
 
         entity = self._entities.create(
-            canonical_name=str(payload["canonical_name"]),
+            canonical_name=canonical_name,
             created_by_actor_id=actor_id,
             entity_id=entity_id,
         )

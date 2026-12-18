@@ -67,12 +67,24 @@ def verify_assumptions(session: Session, assumptions: list[PlanAssumption]) -> s
             row = session.get(OntologyClass, class_id)
             if row is None or row.is_deprecated:
                 return f"ontology_class_missing:{class_id}"
+            expected_revision = details.get("revision_id")
+            if expected_revision is not None:
+                current = None if row.current_revision_id is None else str(row.current_revision_id)
+                if current != str(expected_revision):
+                    return f"ontology_class_revision_changed:{class_id}"
 
         elif item.kind == AssumptionKind.ONTOLOGY_PREDICATE:
             predicate_id = uuid.UUID(str(details["predicate_id"]))
             row = session.get(OntologyPredicate, predicate_id)
             if row is None or row.is_deprecated:
                 return f"ontology_predicate_missing:{predicate_id}"
+            expected_revision = details.get("revision_id")
+            if expected_revision is not None:
+                current = (
+                    None if row.current_revision_id is None else str(row.current_revision_id)
+                )
+                if current != str(expected_revision):
+                    return f"ontology_predicate_revision_changed:{predicate_id}"
 
         else:
             return f"unknown_assumption_kind:{item.kind}"
@@ -106,20 +118,31 @@ def entity_active_assumption(entity_id: uuid.UUID) -> PlanAssumption:
     )
 
 
-def ontology_class_assumption(class_id: uuid.UUID, class_key: str) -> PlanAssumption:
-    return PlanAssumption(
-        kind=AssumptionKind.ONTOLOGY_CLASS,
-        details={"class_id": str(class_id), "class_key": class_key},
-    )
+def ontology_class_assumption(
+    class_id: uuid.UUID,
+    class_key: str,
+    *,
+    revision_id: uuid.UUID | None = None,
+) -> PlanAssumption:
+    details: dict[str, str] = {"class_id": str(class_id), "class_key": class_key}
+    if revision_id is not None:
+        details["revision_id"] = str(revision_id)
+    return PlanAssumption(kind=AssumptionKind.ONTOLOGY_CLASS, details=details)
 
 
 def ontology_predicate_assumption(
-    predicate_id: uuid.UUID, predicate_key: str
+    predicate_id: uuid.UUID,
+    predicate_key: str,
+    *,
+    revision_id: uuid.UUID | None = None,
 ) -> PlanAssumption:
-    return PlanAssumption(
-        kind=AssumptionKind.ONTOLOGY_PREDICATE,
-        details={"predicate_id": str(predicate_id), "predicate_key": predicate_key},
-    )
+    details: dict[str, str] = {
+        "predicate_id": str(predicate_id),
+        "predicate_key": predicate_key,
+    }
+    if revision_id is not None:
+        details["revision_id"] = str(revision_id)
+    return PlanAssumption(kind=AssumptionKind.ONTOLOGY_PREDICATE, details=details)
 
 
 def negative_external_ref_assumption(

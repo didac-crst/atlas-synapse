@@ -130,7 +130,11 @@ class PrepareEngine:
             return
 
         assumptions.append(
-            ontology_class_assumption(ontology_class.id, item.class_key)
+            ontology_class_assumption(
+                ontology_class.id,
+                item.class_key,
+                revision_id=ontology_class.current_revision_id,
+            )
         )
 
         ext = item.external_reference
@@ -227,7 +231,11 @@ class PrepareEngine:
             )
             return
         assumptions.append(
-            ontology_predicate_assumption(predicate.id, item.predicate_key)
+            ontology_predicate_assumption(
+                predicate.id,
+                item.predicate_key,
+                revision_id=predicate.current_revision_id,
+            )
         )
 
         try:

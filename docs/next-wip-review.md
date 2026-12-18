@@ -1,7 +1,10 @@
 # WIP review — `fix/ontology-observations-reliability` stash
 
-Reviewed before Milestone I. Stash: `stash@{0}`
+Reviewed before Milestone I. Originally `stash@{0}`
 (`wip before next branch docs` on `fix/ontology-observations-reliability`).
+
+**Preserved as branch** `wip/ontology-observations-reliability-stash` @ `bd33e32`
+(recoverable commit; stash dropped after branch creation).
 
 ## Contents (summary)
 

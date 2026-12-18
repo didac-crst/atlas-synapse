@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+import json
 import uuid
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from semantic_memory.exceptions import ValidationFailedError
+from semantic_memory.exceptions import (
+    IdempotencyKeyReusedError,
+    UnauthorizedOperationError,
+    ValidationFailedError,
+)
 from semantic_memory.models.capabilities import Capability
 from semantic_memory.models.enums import (
     CommitPolicy,
@@ -26,6 +32,9 @@ from semantic_memory.services.actors import ActorService
 from semantic_memory.services.mutation_plan.commit import CommitEngine
 from semantic_memory.services.mutation_plan.prepare import PrepareEngine
 
+# Async worker lands in Milestone J. Accepting async before then would mislead callers.
+_ASYNC_ENABLED = False
+
 
 class MutationPlanService:
     def __init__(self, session: Session) -> None:
@@ -38,6 +47,13 @@ class MutationPlanService:
         actor = self._actors.require_active_actor(request.actor_key)
         self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
 
+        if request.execution_mode == ExecutionMode.ASYNC and not _ASYNC_ENABLED:
+            raise ValidationFailedError(
+                "execution_mode=async is not available until the durable worker "
+                "(Milestone J) is enabled",
+                details={"execution_mode": request.execution_mode.value},
+            )
+
         existing = self._session.scalar(
             select(ExecutionPlan).where(
                 ExecutionPlan.actor_id == actor.id,
@@ -45,12 +61,15 @@ class MutationPlanService:
             )
         )
         if existing is not None:
+            if not self._same_prepare_intent(existing, request):
+                raise IdempotencyKeyReusedError(
+                    "Idempotency key reused with a different prepare payload",
+                    details={
+                        "idempotency_key": request.idempotency_key,
+                        "plan_id": str(existing.id),
+                    },
+                )
             return self._to_view(existing)
-
-        if not request.durable and request.commit_policy == CommitPolicy.EXPLICIT:
-            # Ephemeral explicit plans still need a row to commit by id in-process;
-            # callers using auto ephemeral prepare+commit keep durable=False.
-            pass
 
         plan = self._prepare.prepare_constructed(request, actor_id=actor.id)
         if (
@@ -62,7 +81,6 @@ class MutationPlanService:
 
     def commit(self, request: CommitPlanRequest) -> ExecutionPlanView:
         actor = self._actors.require_active_actor(request.actor_key)
-        self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
         plan = self._session.get(ExecutionPlan, request.plan_id)
         if plan is None:
             raise ValidationFailedError(
@@ -75,6 +93,17 @@ class MutationPlanService:
                 "Plan actor mismatch",
                 details={"plan_id": str(request.plan_id)},
             )
+        try:
+            self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
+        except UnauthorizedOperationError as exc:
+            if plan.status == ExecutionPlanStatus.READY.value:
+                plan.status = ExecutionPlanStatus.FAILED.value
+                plan.error_code = exc.error_code
+                plan.error_message = exc.message
+                plan.result_json = {"details": exc.details}
+                self._session.flush()
+                return self._to_view(plan)
+            raise
         plan = self._commit.commit(plan, actor_id=actor.id)
         return self._to_view(plan)
 
@@ -86,6 +115,39 @@ class MutationPlanService:
                 details={"plan_id": str(plan_id)},
             )
         return self._to_view(plan)
+
+    def reject_ready_plan_mutation(self, plan_id: uuid.UUID) -> None:
+        """Application-level READY immutability guard (ops/assumptions/intent)."""
+        plan = self._session.get(ExecutionPlan, plan_id)
+        if plan is None:
+            raise ValidationFailedError(
+                "Unknown execution plan",
+                details={"plan_id": str(plan_id)},
+            )
+        if plan.status in {
+            ExecutionPlanStatus.READY.value,
+            ExecutionPlanStatus.COMMITTING.value,
+            ExecutionPlanStatus.COMMITTED.value,
+            ExecutionPlanStatus.STALE.value,
+            ExecutionPlanStatus.FAILED.value,
+        }:
+            raise ValidationFailedError(
+                "Execution plan is immutable after prepare completes",
+                details={"plan_id": str(plan_id), "status": plan.status},
+            )
+
+    def _same_prepare_intent(
+        self, existing: ExecutionPlan, request: PrepareConstructedRequest
+    ) -> bool:
+        stored = existing.intent_json or {}
+        incoming = request.model_dump(mode="json")
+        # Compare semantic prepare payload; ignore request_id which is per-call.
+        for key in ("entities", "statements", "execution_mode", "commit_policy", "durable"):
+            if json.dumps(stored.get(key), sort_keys=True, default=str) != json.dumps(
+                incoming.get(key), sort_keys=True, default=str
+            ):
+                return False
+        return True
 
     def _to_view(self, plan: ExecutionPlan) -> ExecutionPlanView:
         client_id_map = {

@@ -19,9 +19,12 @@ from semantic_memory.db import get_db_session, reset_engine
 
 
 def pytest_configure() -> None:
-    os.environ.setdefault(
-        "DATABASE_URL",
-        "postgresql+psycopg://semantic_memory:semantic_memory@localhost:5432/semantic_memory",
+    # Force an isolated test database so integration tests do not mutate the
+    # compose/production semantic_memory database (alembic_version / schema).
+    # Override with TEST_DATABASE_URL when needed.
+    os.environ["DATABASE_URL"] = os.environ.get(
+        "TEST_DATABASE_URL",
+        "postgresql+psycopg://semantic_memory:semantic_memory@localhost:5432/semantic_memory_test",
     )
     # Production defaults fail closed; tests explicitly enable a local admin token.
     os.environ.setdefault("ADMIN_API_TOKEN", "test-admin-token")

@@ -119,9 +119,47 @@ def upgrade() -> None:
     op.create_index(
         "ix_execution_plan_request_id", "execution_plan", ["request_id"], unique=False
     )
+    # READY+ plans: intent/ops/assumptions are immutable; status/result may change.
+    op.execute(
+        """
+        CREATE OR REPLACE FUNCTION execution_plan_reject_immutable_mutation()
+        RETURNS trigger AS $$
+        BEGIN
+            IF OLD.status IN ('ready', 'committing', 'committed', 'stale', 'failed', 'discarded')
+               AND (
+                    NEW.ops_json IS DISTINCT FROM OLD.ops_json
+                 OR NEW.assumptions_json IS DISTINCT FROM OLD.assumptions_json
+                 OR NEW.assumption_hash IS DISTINCT FROM OLD.assumption_hash
+                 OR NEW.intent_json IS DISTINCT FROM OLD.intent_json
+                 OR NEW.client_id_map_json IS DISTINCT FROM OLD.client_id_map_json
+                 OR NEW.blockers_json IS DISTINCT FROM OLD.blockers_json
+                 OR NEW.actor_id IS DISTINCT FROM OLD.actor_id
+                 OR NEW.idempotency_key IS DISTINCT FROM OLD.idempotency_key
+                 OR NEW.execution_mode IS DISTINCT FROM OLD.execution_mode
+                 OR NEW.commit_policy IS DISTINCT FROM OLD.commit_policy
+               ) THEN
+                RAISE EXCEPTION 'execution_plan % is immutable (status=%)',
+                    OLD.id, OLD.status
+                    USING ERRCODE = 'check_violation';
+            END IF;
+            RETURN NEW;
+        END;
+        $$ LANGUAGE plpgsql;
+        """
+    )
+    op.execute(
+        """
+        CREATE TRIGGER trg_execution_plan_immutable
+        BEFORE UPDATE ON execution_plan
+        FOR EACH ROW
+        EXECUTE FUNCTION execution_plan_reject_immutable_mutation();
+        """
+    )
 
 
 def downgrade() -> None:
+    op.execute("DROP TRIGGER IF EXISTS trg_execution_plan_immutable ON execution_plan")
+    op.execute("DROP FUNCTION IF EXISTS execution_plan_reject_immutable_mutation()")
     op.drop_index("ix_execution_plan_request_id", table_name="execution_plan")
     op.drop_index("ix_execution_plan_actor_id", table_name="execution_plan")
     op.drop_index("ix_execution_plan_status", table_name="execution_plan")
