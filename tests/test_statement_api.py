@@ -8,7 +8,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import sessionmaker
 
-from semantic_memory.config import get_settings
+from semantic_memory.api.app import create_app
+from semantic_memory.config import Settings, get_settings
 from semantic_memory.mcp.tools import StatementMCPTools
 from semantic_memory.models import ActorType
 from semantic_memory.models.capabilities import DEFAULT_AGENT_CAPABILITIES
@@ -36,6 +37,12 @@ def _ensure_writer_http(client: TestClient) -> None:
     assert response.status_code == 200
 
 
+def _legacy_http_client(client: TestClient) -> TestClient:
+    app = create_app(Settings(http_write_surface="legacy"))
+    app.dependency_overrides = client.app.dependency_overrides
+    return TestClient(app)
+
+
 def _create_document_http(client: TestClient) -> str:
     created = client.post(
         "/v1/entities",
@@ -52,6 +59,7 @@ def _create_document_http(client: TestClient) -> str:
 
 
 def test_http_assert_and_get_statement(client: TestClient) -> None:
+    client = _legacy_http_client(client)
     _ensure_writer_http(client)
     subject_id = _create_document_http(client)
     asserted = client.post(
@@ -76,6 +84,7 @@ def test_http_assert_and_get_statement(client: TestClient) -> None:
 
 
 def test_http_domain_violation_maps_error(client: TestClient) -> None:
+    client = _legacy_http_client(client)
     _ensure_writer_http(client)
     person = client.post(
         "/v1/entities",

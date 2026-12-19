@@ -6,9 +6,9 @@ description: >
   and retrieval. Prefer live MCP tools over inventing schema or IDs.
 metadata:
   atlas_synapse:
-    skill_version: "0.2.2"
+    skill_version: "0.3.0"
     requires_package_version_min: "0.1.0.dev6"
-    expected_tool_surface: agent
+    expected_tool_surface: option_b
     expected_tools:
       - search_memory
       - get_relevant_context
@@ -16,22 +16,16 @@ metadata:
       - query_observations
       - search_ontology
       - get_ontology_context
-      - assert_statement
-      - assert_batch
-      - correct_statement
-      - retract_statement
-      - repair_supersession_integrity
-      - ensure_source
-      - ingest_source_content
+      - stage_changes
+      - get_changeset
+      - commit_changes
       - get_source_content
       - search_source_content
-      - answer_identity_clarification
       - answer_semantic_clarification
       - challenge_ontology_review
       - propose_class
       - propose_predicate
       - get_ontology_proposal
-      - apply_ontology_proposal
 ---
 
 # AtlasSynapse Semantic Memory
@@ -52,13 +46,21 @@ substitute for `query_observations`).
 authors/CI — not an automatic runtime gate. Still compare against live
 `tools/list` before relying on a named tool.
 
+The live production ChatGPT connector is **not** migrated by this skill update.
+If `stage_changes` is absent, the session is still on a stale or compatibility
+catalog: follow the live tool list and `references/tools.md`. Do **not** claim
+that ChatGPT has switched to prepare/commit.
+
 Load `references/` only when needed for the current task.
 
 ## Operating principles
 
 1. **Server owns identity.** Pass `subject_entity_id` / `object_entity_id` when
    known, otherwise `EntityInput` (`canonical_name` + `class_key`). Never
-   invent UUIDs. On `outcome=CLARIFY`, call `answer_identity_clarification`.
+   invent UUIDs. On a BLOCKED plan with `AMBIGUOUS_ENTITY`, inspect
+   `get_changeset` blockers and submit a **new** `stage_changes` with the
+   chosen `subject_entity_id` / `object_entity_id` or `force_create_subject` /
+   `force_create_object`. Do not pick silently.
 2. **Discover on uncertainty, reuse when verified.** Call `search_ontology` /
    `get_ontology_context` when the concept or predicate is unfamiliar, a write
    hits schema/validation failure, the ontology may have changed, or you are
@@ -71,18 +73,21 @@ Load `references/` only when needed for the current task.
 4. **Write eligibility is multi-factor.** Authorization, relevance, epistemic
    status, evidence/confidence, and schema readiness are separate decisions.
    Well-typed ≠ true or worth storing. See `references/epistemology.md`.
-5. **Evolve knowledge correctly.** Mistaken records → `correct_statement` /
-   `retract_statement`. World change over time → temporally scoped new asserts
-   (not “correct away” true history). Contradictory sources → preserve
-   uncertainty; do not invent a winner. See `references/knowledge-evolution.md`.
+5. **Evolve knowledge correctly.** Mistaken records → `supersedes` /
+   `retracts` on `stage_changes`. World change over time → temporally scoped
+   new statements (not “correct away” true history). Contradictory sources →
+   preserve uncertainty; do not invent a winner. See
+   `references/knowledge-evolution.md`.
 6. **Never pass `actor_key`.** The MCP server injects the actor. Mutations need
-   `request_id` + `idempotency_key`; prefer `dry_run=true` to preview.
-   Prefer `return_mode=standard` on statement mutations.
+   `request_id` + `idempotency_key`. Preview with `commit_policy=explicit`,
+   then inspect `get_changeset` (`preview`) before `commit_changes`.
 7. **Propose ≠ apply.** Ontology changes: discover → `propose_*` → review →
-   `get_ontology_proposal` → `apply_ontology_proposal` only when ready. Challenge
-   with `challenge_ontology_review` / answer semantic clarifications as directed.
+   `get_ontology_proposal` → `stage_changes` with `ontology_applies` only when
+   ready, then `commit_changes`. Challenge with `challenge_ontology_review` /
+   answer semantic clarifications as directed. `knowledge.write` does not grant
+   `ontology.apply`.
 
-## Default tool map
+## Default tool map (Option B)
 
 | Intent | Tools |
 | --- | --- |
@@ -90,13 +95,17 @@ Load `references/` only when needed for the current task.
 | Entity history | `get_timeline` |
 | Typed measurement series | `query_observations` |
 | Unfamiliar modeling / before propose | `search_ontology` → `get_ontology_context` |
-| Store one fact | `assert_statement` |
-| Atomic Observation / multi-fact | `assert_batch` |
-| Fix mistaken record / withdraw | `correct_statement`, `retract_statement` |
-| Bad supersession edge | `repair_supersession_integrity` |
-| Attach/read document text (OCR, articles) | `ingest_source_content`, `get_source_content`, `search_source_content` |
-| Identity clarify | `answer_identity_clarification` |
-| Ontology lifecycle | `propose_*`, clarifications, `apply_ontology_proposal` |
+| Store facts / Observations / nested entities | `stage_changes` (`entities` + `statements`) |
+| Preview a prepared write | `get_changeset` |
+| Commit a READY plan | `commit_changes` |
+| Fix mistaken record / withdraw | `stage_changes` `supersedes` / `retracts` |
+| Attach/read document text (OCR, articles) | `stage_changes` `sources` + `source_contents`; read with `get_source_content`, `search_source_content` |
+| Identity clarify | `get_changeset` blockers → new `stage_changes` |
+| Ontology lifecycle | `propose_*`, clarifications, plan `ontology_applies` |
+
+When the live list still includes `assert_statement` / `correct_statement`
+(compatibility catalog), those tools remain callable, but prefer
+`stage_changes` → `get_changeset` → `commit_changes` for governed writes.
 
 ## Decision rules (short)
 
@@ -105,10 +114,12 @@ Load `references/` only when needed for the current task.
 - **Do not propose** a new class/predicate until `search_ontology` shows no
   adequate reuse candidate (unless the user explicitly overrides after you
   surface the candidates).
-- **Do not** use `correct_statement` for ordinary world-change or to silence
+- **Do not** use supersession for ordinary world-change or to silence
   contradictory sources — see `knowledge-evolution.md`.
-- Open `conflict_ids` are not auto-resolved on the agent surface; disclose and
-  escalate rather than inventing resolve tools.
+- Open `conflict_ids` are not auto-resolved on the agent/Option B surface;
+  disclose and escalate rather than inventing resolve tools.
+- A `stale` commit means the world changed after preview; re-read and submit a
+  new `stage_changes`. Do not retry the same READY plan as if it were current.
 - On governance / capability / validation errors: read the error code, fix the
   input or escalate — do not bypass gates or claim success.
 
@@ -118,11 +129,11 @@ Load `references/` only when needed for the current task.
 | --- | --- |
 | `references/tools.md` | Tool missing, arg shapes, version/capability checks |
 | `references/ontology-discovery.md` | Modeling uncertainty, propose vs reuse |
-| `references/identity.md` | CLARIFY, EntityInput, no silent merges |
+| `references/identity.md` | CLARIFY / BLOCKED identity, EntityInput, no silent merges |
 | `references/epistemology.md` | Write eligibility; facts vs Claims vs Decisions |
 | `references/knowledge-evolution.md` | Mistake vs change vs conflicting evidence |
 | `references/temporal.md` | `observed_at` / validity vs lifecycle |
-| `references/observations.md` | Typed Observation `assert_batch` example / query |
+| `references/observations.md` | Typed Observation `stage_changes` example / query |
 | `references/documents.md` | OCR/article text on existing Document; no PDF binary |
-| `references/governance.md` | Provenance limits, dry-run, quality repair |
+| `references/governance.md` | Provenance limits, preview, quality repair |
 | `references/evaluation.md` | Skill eval scenarios (authors / reviewers) |

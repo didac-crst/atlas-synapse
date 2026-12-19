@@ -433,17 +433,23 @@ def test_http_and_mcp_retrieval(client: TestClient, db_session: Session) -> None
     )
     assert ensured.status_code == 200
     created = client.post(
-        "/v1/entities",
+        "/v1/execution-plans/prepare",
         json={
             "actor_key": "http-retrieval",
             "request_id": str(uuid.uuid4()),
             "idempotency_key": f"http-ent-{uuid.uuid4()}",
-            "canonical_name": "HTTP Search Person",
-            "class_key": "Person",
+            "commit_policy": "auto",
+            "entities": [
+                {
+                    "client_item_id": "e1",
+                    "canonical_name": "HTTP Search Person",
+                    "class_key": "Person",
+                }
+            ],
         },
     )
     assert created.status_code == 200
-    entity_id = created.json()["entity"]["id"]
+    entity_id = created.json()["client_id_map"]["e1"]
 
     search = client.get("/v1/entities/search", params={"query": "HTTP Search"})
     assert search.status_code == 200

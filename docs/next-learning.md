@@ -1,8 +1,9 @@
 # Milestone L — Learning domain (design lock)
 
-Status: **architecture locked**; mastery / integrity corrections applied
-2026-12-18 (conditional implementation GO). Branch: `feature/learning` →
-`next`. **No production deploy / ontology mutation / DB migration.**
+Status: **CLOSED** (2026-12-18). Architecture locked; durable catalog
+ingestion accepted. Branch: `feature/learning` → `next`.
+**Production remains NO-GO** — cutover owned by Milestone M.
+See [validation/milestone-l-closure.md](validation/milestone-l-closure.md).
 
 This document **supersedes** the earlier thin-`learning_item` / ULKM-Assessment
 sketch and corrects the non–order-independent mastery sketch.
@@ -484,7 +485,8 @@ match, item version tokens, evidence-set fingerprint for replay, authorization.
 | ID | Topic | Locked for v1 |
 | --- | --- | --- |
 | L1 | Historical readiness storage | Reconstruct; no snapshot table |
-| L2 | Entity merge | Explicit prepare strategy; reject unsafe |
+| L2 | Entity merge | Explicit prepare strategy; reject unsafe. **History-preserving LearningItem merge deferred from v1** (never silently discard/reassign assessment history) |
+| L8 | Durable catalog import | ULKM prepare/commit + batched Learning apply; source ≠ ULKM ≠ scope identities; no 1 prompt = 1 entity; no mechanical `coversKnowledge` for tree membership |
 | L3 | Concurrent assessments | Full replay + item version token |
 | L4 | Curriculum-specific prerequisites | **Deferred** — no JSON refs; ULKM `requiresKnowledgeOf` only |
 | L5 | Active enrollments | ≤1 active per `(learner, curriculum)` |
@@ -504,6 +506,10 @@ match, item version tokens, evidence-set fingerprint for replay, authorization.
 - [x] Personal authz (`learner:{entity_id}` / admin)  
 - [x] Production untouched  
 - [x] Clone restore + PCA/K8s import dogfood (isolated DB only)  
-- [ ] Durable import quality (initial pass misclassified as Document placeholders; clone-remediated — see [validation/milestone-l-final-validation.md](validation/milestone-l-final-validation.md))
+- [x] Durable catalog importer on fresh clone — [validation/milestone-l-remediation-validation.md](validation/milestone-l-remediation-validation.md)
+- [x] SourceContentRevision question provenance accepted for v1 (Claim promotion deferred) — closure checks
+- [x] Cross-source canonical reuse + interrupted-import recovery + concurrent import — [validation/milestone-l-closure.md](validation/milestone-l-closure.md)
+- [x] Ontology revalidation regression investigated and test aligned to engine contracts
+- [x] B/W/N remaining gaps **transferred to Milestone M** (not waived) — [validation/milestone-m-validation-plan.md](validation/milestone-m-validation-plan.md)
 
-**L remains OPEN** (durable semantic import + B/W/N gaps). **NO-GO for production.**
+**Milestone L CLOSED.** **NO-GO for production** until Milestone M cutover acceptance.

@@ -441,28 +441,67 @@ def test_http_propose_and_apply_endpoints(client: TestClient) -> None:
 
 
 def test_apply_revalidates_against_current_ontology(db_session: Session) -> None:
+    """Apply-time ontology revalidation blocks recreating an accepted class.
+
+    Root cause of the prior 3/3 failure (not test isolation):
+    - A second ``propose_class`` for an open key reuses the open proposal
+      (``open_proposal_reused``), so there are not two applyable siblings.
+    - After accept, a second ``apply_proposal`` on that id is correctly
+      rejected as not applyable — before ``_revalidate_before_apply``.
+    - The old test expected ``OntologyReuseRecommendedError`` from applying a
+      sibling that the current engine never leaves applyable.
+
+    Contracts asserted here:
+    1) open proposal reuse for the same class key
+    2) accepted proposal is not re-applyable
+    3) ``_revalidate_before_apply`` raises ``OntologyReuseRecommendedError``
+    4) a fresh propose after accept returns ``REUSE_RECOMMENDED``
+    """
+    from semantic_memory.exceptions import ValidationFailedError
+    from semantic_memory.models.enums import ProposalType
+
     proposer = _ensure_proposer(db_session)
     applier = _ensure_applier(db_session)
     service = ProposalService(db_session)
 
+    shared_key = f"SharedLab{uuid.uuid4().hex[:8]}"
     first = service.propose_class(
-        ProposeClassRequest(**_envelope(proposer), key="SharedLab", parent_keys=["Organization"])
+        ProposeClassRequest(**_envelope(proposer), key=shared_key, parent_keys=["Organization"])
     )
     second = service.propose_class(
-        ProposeClassRequest(**_envelope(proposer), key="SharedLab", parent_keys=["Organization"])
+        ProposeClassRequest(**_envelope(proposer), key=shared_key, parent_keys=["Organization"])
     )
     assert first.outcome == ProposalOutcome.MANUAL_REVIEW
-    # Second propose sees the key as still free until first applies.
     assert second.outcome == ProposalOutcome.MANUAL_REVIEW
+    assert first.proposal.id == second.proposal.id
+    assert second.outcome_reason == "open_proposal_reused"
 
     service.apply_proposal(
         ApplyProposalRequest(**_envelope(applier), proposal_id=first.proposal.id)
     )
-    with pytest.raises(OntologyReuseRecommendedError) as exc:
+
+    with pytest.raises(ValidationFailedError, match="not applyable"):
         service.apply_proposal(
-            ApplyProposalRequest(**_envelope(applier), proposal_id=second.proposal.id)
+            ApplyProposalRequest(**_envelope(applier), proposal_id=first.proposal.id)
+        )
+
+    with pytest.raises(OntologyReuseRecommendedError) as exc:
+        service._revalidate_before_apply(
+            proposal_id=first.proposal.id,
+            proposal_type=ProposalType.CLASS,
+            payload={
+                "namespace_key": "core",
+                "key": shared_key,
+                "parent_keys": ["Organization"],
+            },
+            request_id=uuid.uuid4(),
         )
     assert exc.value.error_code == "ONTOLOGY_REUSE_RECOMMENDED"
+
+    reused = service.propose_class(
+        ProposeClassRequest(**_envelope(proposer), key=shared_key, parent_keys=["Organization"])
+    )
+    assert reused.outcome == ProposalOutcome.REUSE_RECOMMENDED
 
 
 def test_apply_revalidates_cycles(db_session: Session) -> None:

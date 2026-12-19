@@ -8,7 +8,14 @@ import json
 from semantic_memory.config import Settings
 from semantic_memory.mcp.server import build_all_mcp_tools, build_mcp_tools
 from semantic_memory.mcp.stdio import StdioMCPServer
-from semantic_memory.mcp.surfaces import AGENT_TOOL_NAMES, McpToolSurface, surface_visible
+from semantic_memory.mcp.surfaces import (
+    AGENT_TOOL_NAMES,
+    LEGACY_GOVERNED_MCP_WRITE_TOOLS,
+    OPTION_B_TOOL_NAMES,
+    McpToolSurface,
+    surface_visible,
+    tool_visible,
+)
 
 
 def _line(message: dict[str, object]) -> bytes:
@@ -82,6 +89,11 @@ def test_surface_visibility_is_not_authorization() -> None:
     assert surface_visible("advanced", McpToolSurface.ADVANCED)
     assert not surface_visible("advanced", McpToolSurface.ADMIN)
     assert surface_visible("all", McpToolSurface.ADMIN)
+    assert not surface_visible("option_b", McpToolSurface.AGENT)
+    assert tool_visible("option_b", name="stage_changes", tool_surface=McpToolSurface.AGENT)
+    assert not tool_visible(
+        "option_b", name="assert_statement", tool_surface=McpToolSurface.AGENT
+    )
 
 
 def test_agent_tools_list_excludes_advanced_over_stdio() -> None:
@@ -145,6 +157,69 @@ def test_agent_scenario_coverage_catalog() -> None:
             "get_source_content",
         },
         "Search inside a document body": {"search_source_content"},
+        "Stage a governed write": {"stage_changes", "commit_changes", "get_changeset"},
     }
     for scenario, required_any in scenarios.items():
         assert names & required_any, f"{scenario} missing tools from {required_any}"
+
+
+def test_option_b_surface_is_clean_break() -> None:
+    tools = build_mcp_tools(settings=Settings(mcp_tool_surface="option_b"))
+    names = {tool.name for tool in tools}
+    assert names == set(OPTION_B_TOOL_NAMES)
+    assert len(names) == 22
+    assert names.isdisjoint(LEGACY_GOVERNED_MCP_WRITE_TOOLS)
+    assert "stage_changes" in names
+    assert "commit_changes" in names
+    assert "get_changeset" in names
+    assert "search_memory" in names
+    assert "propose_class" in names
+    assert "challenge_ontology_review" in names
+    assert "upsert_time_event" in names
+    assert "get_source_content" in names
+    assert "assert_statement" not in names
+    assert "apply_ontology_proposal" not in names
+    assert "ingest_source_content" not in names
+
+
+def test_option_b_dispatch_rejects_legacy_governed_writes() -> None:
+    tools = build_mcp_tools(settings=Settings(mcp_tool_surface="option_b"))
+    stdin = io.BytesIO(
+        _line({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        + _line({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
+        + _line(
+            {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {
+                    "name": "assert_statement",
+                    "arguments": {"payload": {}},
+                },
+            }
+        )
+        + _line(
+            {
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {
+                    "name": "apply_ontology_proposal",
+                    "arguments": {"payload": {}},
+                },
+            }
+        )
+    )
+    stdout = io.BytesIO()
+    StdioMCPServer(
+        name="AtlasSynapseTest",
+        instructions="test",
+        tools=tools,
+        stdin=stdin,
+        stdout=stdout,
+    ).run()
+    lines = [json.loads(line) for line in stdout.getvalue().decode().splitlines() if line]
+    listed = {tool["name"] for tool in lines[1]["result"]["tools"]}
+    assert listed == set(OPTION_B_TOOL_NAMES)
+    for call in lines[2:]:
+        assert "error" in call or call.get("result", {}).get("isError")

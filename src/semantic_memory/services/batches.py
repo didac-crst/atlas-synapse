@@ -28,8 +28,24 @@ from semantic_memory.schemas.batches import (
     BatchItemResult,
     BatchResultSummary,
 )
-from semantic_memory.schemas.entities import CreateEntityRequest, ResolutionOutcome
-from semantic_memory.schemas.statements import AssertionOutcome, AssertStatementRequest
+from semantic_memory.schemas.entities import (
+    CreateEntityRequest,
+    CreateEntityResponse,
+    EntityCandidate,
+    ResolutionOutcome,
+)
+from semantic_memory.schemas.identity import (
+    CandidateDecision,
+    IdentityAction,
+    IdentityCandidate,
+    IdentityResolutionOutcome,
+    IdentityResolutionResult,
+)
+from semantic_memory.schemas.statements import (
+    AssertionOutcome,
+    AssertStatementRequest,
+    AssertStatementResponse,
+)
 from semantic_memory.services.actors import ActorService
 from semantic_memory.services.batch_response import apply_response_mode
 from semantic_memory.services.entities import EntityService
@@ -65,24 +81,18 @@ class BatchService:
         actor = self._actors.require_active_actor(request.actor_key)
         self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
         settings = get_settings()
-        if settings.assert_batch_via_prepare_commit and not request.dry_run:
-            try:
-                from semantic_memory.services.mutation_plan import MutationPlanService
-                from semantic_memory.services.mutation_plan.batch_bridge import (
-                    assert_batch_via_prepare_commit,
-                )
+        if settings.assert_batch_via_prepare_commit:
+            from semantic_memory.services.mutation_plan import MutationPlanService
+            from semantic_memory.services.mutation_plan.batch_bridge import (
+                assert_batch_via_prepare_commit,
+            )
 
-                view = assert_batch_via_prepare_commit(
-                    MutationPlanService(self._session), request
-                )
-                return self._response_from_plan(
-                    view=view, request=request, actor_id=actor.id
-                )
-            except ValidationFailedError as exc:
-                # Unsupported shape → legacy path; other validation errors propagate.
-                message = (exc.message or "").lower()
-                if "bridge" not in message and "prepare/commit bridge" not in message:
-                    raise
+            view = assert_batch_via_prepare_commit(
+                MutationPlanService(self._session), request
+            )
+            return self._response_from_plan(
+                view=view, request=request, actor_id=actor.id
+            )
         return self._mutations.run(
             actor=actor,
             operation_name="assert_batch",
@@ -96,8 +106,6 @@ class BatchService:
         self, *, view, request: AssertBatchRequest, actor_id: uuid.UUID
     ) -> AssertBatchResponse:
         from semantic_memory.models.enums import ExecutionPlanStatus
-        from semantic_memory.schemas.entities import CreateEntityResponse
-        from semantic_memory.schemas.statements import AssertStatementResponse
 
         item_count = len(request.entities) + len(request.statements)
         # Idempotent prepare/commit replays share plan_id; reuse that as the
@@ -113,16 +121,33 @@ class BatchService:
                 status=BatchStatus.RUNNING,
                 batch_id=view.plan_id,
             )
-        committed = view.status == ExecutionPlanStatus.COMMITTED
+        committed = view.status == ExecutionPlanStatus.COMMITTED or (
+            request.dry_run and view.status == ExecutionPlanStatus.READY
+        )
         created: list[BatchItemResult] = []
         rejected: list[BatchItemResult] = []
+        ambiguous: list[BatchItemResult] = []
         ontology_required: list[BatchItemResult] = []
         entity_ids: list[BatchIdMapping] = []
         statement_ids: list[BatchIdMapping] = []
         client_map = view.client_id_map or {}
 
         if not committed:
+            statement_ids_by_client = {
+                item.client_item_id for item in request.statements
+            }
+            entity_ids_by_client = {item.client_item_id for item in request.entities}
             for blocker in view.blockers or []:
+                if blocker.error_code == CLARIFY_ERROR_CODE:
+                    ambiguous.append(
+                        self._ambiguous_item_from_blocker(
+                            blocker=blocker,
+                            request=request,
+                            statement_client_ids=statement_ids_by_client,
+                            entity_client_ids=entity_ids_by_client,
+                        )
+                    )
+                    continue
                 item = BatchItemResult(
                     client_item_id=blocker.client_item_id or "plan",
                     outcome=(
@@ -142,7 +167,7 @@ class BatchService:
                     ontology_required.append(item)
                 else:
                     rejected.append(item)
-            if not ontology_required and not rejected:
+            if not ontology_required and not rejected and not ambiguous:
                 rejected.append(
                     BatchItemResult(
                         client_item_id="plan",
@@ -165,6 +190,7 @@ class BatchService:
                     "plan_status": view.status.value,
                     "ontology_required": len(ontology_required),
                     "rejected": len(rejected),
+                    "ambiguous": len(ambiguous),
                 },
             )
             return self._project_response(
@@ -174,7 +200,7 @@ class BatchService:
                     status=BatchStatus.FAILED,
                     created=[],
                     reused=[],
-                    ambiguous=[],
+                    ambiguous=ambiguous,
                     rejected=rejected,
                     ontology_required=ontology_required,
                     request_id=request.request_id,
@@ -197,7 +223,7 @@ class BatchService:
                 )
             )
             entity_payload = None
-            if request.response_mode.value == "full":
+            if request.response_mode.value == "full" and not request.dry_run:
                 entity_payload = CreateEntityResponse(
                     outcome=ResolutionOutcome.CREATE,
                     entity=self._entity_service.get(entity_uuid),
@@ -223,7 +249,7 @@ class BatchService:
             )
             statement_payload = None
             statement_ref = None
-            if request.response_mode.value == "full":
+            if request.response_mode.value == "full" and not request.dry_run:
                 statement_ref = self._statement_service.get(statement_uuid)
                 statement_payload = AssertStatementResponse(
                     outcome=AssertionOutcome.CREATE,
@@ -260,6 +286,9 @@ class BatchService:
                 rejected=[],
                 ontology_required=[],
                 request_id=request.request_id,
+                dry_run=request.dry_run,
+                would_persist=True if request.dry_run else None,
+                identifiers_provisional=request.dry_run,
                 summary=BatchResultSummary(
                     entities_created=len(entity_ids),
                     statements_created=len(statement_ids),
@@ -270,6 +299,7 @@ class BatchService:
                 retrieval={
                     "plan_id": str(view.plan_id),
                     "engine": "prepare_commit",
+                    "preview": view.preview,
                 },
             ),
         )
@@ -542,6 +572,106 @@ class BatchService:
                 request_id=request.request_id,
             ),
         )
+
+    def _ambiguous_item_from_blocker(
+        self,
+        *,
+        blocker,
+        request: AssertBatchRequest,
+        statement_client_ids: set[str],
+        entity_client_ids: set[str],
+    ) -> BatchItemResult:
+        """Map a prepare AMBIGUOUS_ENTITY blocker onto the legacy batch CLARIFY bucket."""
+        details = dict(blocker.details or {})
+        client_item_id = blocker.client_item_id or "plan"
+        identity, candidates = self._identity_from_ambiguous_details(details)
+        item_details = dict(details)
+        statement_payload = None
+        entity_payload = None
+        if client_item_id in statement_client_ids:
+            side = str(details.get("side") or "subject")
+            subject_identity = identity if side != "object" else None
+            object_identity = identity if side == "object" else None
+            statement_payload = AssertStatementResponse(
+                outcome=AssertionOutcome.CLARIFY,
+                request_id=request.request_id,
+                subject_identity=subject_identity,
+                object_identity=object_identity,
+            )
+            item_details.update(
+                identity_clarify_details(
+                    subject_identity=subject_identity,
+                    object_identity=object_identity,
+                )
+            )
+        elif client_item_id in entity_client_ids:
+            entity_payload = CreateEntityResponse(
+                outcome=ResolutionOutcome.AMBIGUOUS,
+                candidates=candidates,
+                request_id=request.request_id,
+                identity=identity,
+            )
+            item_details["identity"] = identity.model_dump(mode="json")
+        return BatchItemResult(
+            client_item_id=client_item_id,
+            outcome=BatchItemOutcome.AMBIGUOUS,
+            entity=entity_payload,
+            statement=statement_payload,
+            candidates=candidates,
+            error_code=CLARIFY_ERROR_CODE,
+            message=CLARIFY_MESSAGE,
+            details=item_details,
+        )
+
+    def _identity_from_ambiguous_details(
+        self, details: dict
+    ) -> tuple[IdentityResolutionResult, list[EntityCandidate]]:
+        identity_candidates: list[IdentityCandidate] = []
+        entity_candidates: list[EntityCandidate] = []
+        for raw in details.get("candidates") or []:
+            try:
+                entity_id = uuid.UUID(str(raw.get("id") or raw.get("entity_id")))
+            except (TypeError, ValueError):
+                continue
+            row = self._entities.get(entity_id)
+            status = (
+                EntityStatus.ACTIVE
+                if row is None
+                else EntityStatus(row.status)
+            )
+            class_keys = [
+                ontology_class.key for ontology_class, _ns in self._entities.list_types(entity_id)
+            ]
+            canonical_name = str(
+                raw.get("canonical_name")
+                or ("" if row is None else row.canonical_name)
+            )
+            match_reason = str(raw.get("match_reason") or "identity")
+            identity_candidates.append(
+                IdentityCandidate(
+                    entity_id=entity_id,
+                    canonical_name=canonical_name,
+                    status=status,
+                    class_keys=class_keys,
+                    decision=CandidateDecision.UNCERTAIN,
+                )
+            )
+            entity_candidates.append(
+                EntityCandidate(
+                    id=entity_id,
+                    canonical_name=canonical_name,
+                    status=status,
+                    class_keys=class_keys,
+                    match_reason=match_reason,
+                )
+            )
+        identity = IdentityResolutionResult(
+            resolution=IdentityResolutionOutcome.AMBIGUOUS,
+            action=IdentityAction.CLARIFY,
+            candidates=identity_candidates,
+            decision_basis="uncertain_identity",
+        )
+        return identity, entity_candidates
 
     def _project_response(
         self, request: AssertBatchRequest, response: AssertBatchResponse

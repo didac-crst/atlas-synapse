@@ -263,7 +263,28 @@ class ProposalService:
             request=request,
             response_model=ApplyProposalResponse,
             constraint_name="ontology_apply",
-            execute=lambda: self._apply_body(request=request, actor_id=actor.id),
+            execute=lambda: self.execute_apply(
+                proposal_id=request.proposal_id,
+                actor_id=actor.id,
+                request_id=request.request_id,
+            ),
+        )
+
+    def execute_apply(
+        self,
+        *,
+        proposal_id: uuid.UUID,
+        actor_id: uuid.UUID,
+        request_id: uuid.UUID,
+    ) -> ApplyProposalResponse:
+        """Apply an approved proposal in the current session (no MutationRunner).
+
+        Used by the legacy MutationRunner path and by CommitEngine plan ops.
+        """
+        return self._apply_body(
+            proposal_id=proposal_id,
+            actor_id=actor_id,
+            request_id=request_id,
         )
 
     def _propose(
@@ -1149,14 +1170,18 @@ class ProposalService:
         )
 
     def _apply_body(
-        self, *, request: ApplyProposalRequest, actor_id: uuid.UUID
+        self,
+        *,
+        proposal_id: uuid.UUID,
+        actor_id: uuid.UUID,
+        request_id: uuid.UUID,
     ) -> ApplyProposalResponse:
-        proposal = self._governance.get_proposal(request.proposal_id)
+        proposal = self._governance.get_proposal(proposal_id)
         if proposal is None:
             raise UnknownProposalError(
-                f"Proposal {request.proposal_id} was not found",
-                details={"proposal_id": str(request.proposal_id)},
-                request_id=str(request.request_id),
+                f"Proposal {proposal_id} was not found",
+                details={"proposal_id": str(proposal_id)},
+                request_id=str(request_id),
             )
         if proposal.status not in {
             ProposalStatus.SUBMITTED.value,
@@ -1165,42 +1190,21 @@ class ProposalService:
             raise ValidationFailedError(
                 f"Proposal {proposal.id} is not applyable",
                 details={"status": proposal.status},
-                request_id=str(request.request_id),
+                request_id=str(request_id),
             )
-        gates = self._governance.list_gate_results(proposal.id)
-        effective_semantic = self._effective_semantic_gate_decision(proposal)
-        blocking = []
-        for item in gates:
-            if item.gate_name == "semantic_review":
-                decision = effective_semantic or GateDecision(item.decision)
-            else:
-                decision = GateDecision(item.decision)
-            if decision == GateDecision.FAIL:
-                blocking.append(item.gate_name)
-            if decision == GateDecision.REUSE_RECOMMENDED:
-                raise ValidationFailedError(
-                    "Cannot apply a proposal that recommends reuse",
-                    details={"proposal_id": str(proposal.id)},
-                    request_id=str(request.request_id),
-                )
-        if blocking:
-            raise ValidationFailedError(
-                "Cannot apply a proposal with failed gates",
-                details={"proposal_id": str(proposal.id), "failed_gates": blocking},
-                request_id=str(request.request_id),
-            )
+        self.assert_proposal_applyable(proposal, request_id=request_id)
         proposal_type = ProposalType(proposal.proposal_type)
         self._revalidate_before_apply(
             proposal_id=proposal.id,
             proposal_type=proposal_type,
             payload=proposal.payload,
-            request_id=request.request_id,
+            request_id=request_id,
         )
         self._apply_payload(
             proposal=proposal,
             proposal_type=proposal_type,
             actor_id=actor_id,
-            request_id=request.request_id,
+            request_id=request_id,
         )
         self._governance.set_proposal_status(
             proposal,
@@ -1216,8 +1220,33 @@ class ProposalService:
         return ApplyProposalResponse(
             outcome=ProposalOutcome.APPLIED,
             proposal=self._to_proposal_response(proposal),
-            request_id=request.request_id,
+            request_id=request_id,
         )
+
+    def assert_proposal_applyable(self, proposal: Any, *, request_id: uuid.UUID) -> None:
+        """Prepare-time / commit-time gate check (no mutation)."""
+        gates = self._governance.list_gate_results(proposal.id)
+        effective_semantic = self._effective_semantic_gate_decision(proposal)
+        blocking = []
+        for item in gates:
+            if item.gate_name == "semantic_review":
+                decision = effective_semantic or GateDecision(item.decision)
+            else:
+                decision = GateDecision(item.decision)
+            if decision == GateDecision.FAIL:
+                blocking.append(item.gate_name)
+            if decision == GateDecision.REUSE_RECOMMENDED:
+                raise ValidationFailedError(
+                    "Cannot apply a proposal that recommends reuse",
+                    details={"proposal_id": str(proposal.id)},
+                    request_id=str(request_id),
+                )
+        if blocking:
+            raise ValidationFailedError(
+                "Cannot apply a proposal with failed gates",
+                details={"proposal_id": str(proposal.id), "failed_gates": blocking},
+                request_id=str(request_id),
+            )
 
     def _revalidate_before_apply(
         self,

@@ -28,7 +28,7 @@ Refresh the embedded skill before building a ZIP:
 2. Import/install this plugin ZIP via ChatGPT’s plugin developer / local plugin
    flow (product UI varies; do not submit for public review).
 3. Confirm both are available in the same conversation:
-   - MCP tools from the tunnel (`search_ontology`, `assert_statement`, …)
+   - MCP tools from the tunnel (live catalog; production may still be stale)
    - Skill `semantic-memory` discoverable / loadable when relevant
 4. Ask: whether the semantic-memory skill is installed, then run a read-only
    ontology search — without writing production knowledge unless intended.

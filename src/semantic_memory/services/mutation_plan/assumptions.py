@@ -10,8 +10,8 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from semantic_memory.models import EntityStatus, OntologyClass, OntologyPredicate
-from semantic_memory.models.enums import AssumptionKind
+from semantic_memory.models import EntityStatus, OntologyClass, OntologyPredicate, Statement
+from semantic_memory.models.enums import AssumptionKind, StatementStatus
 from semantic_memory.repositories.entities import EntityRepository
 from semantic_memory.schemas.entities import ResolutionOutcome
 from semantic_memory.schemas.execution_plans import PlanAssumption
@@ -87,6 +87,42 @@ def verify_assumptions(session: Session, assumptions: list[PlanAssumption]) -> s
                 )
                 if current != str(expected_revision):
                     return f"ontology_predicate_revision_changed:{predicate_id}"
+
+        elif item.kind == AssumptionKind.STATEMENT_ASSERTED:
+            statement_id = uuid.UUID(str(details["statement_id"]))
+            row = session.get(Statement, statement_id)
+            if row is None:
+                return f"statement_missing:{statement_id}"
+            if row.status != StatementStatus.ASSERTED.value:
+                return f"statement_not_asserted:{statement_id}:{row.status}"
+
+        elif item.kind == AssumptionKind.MEMORY_QUALITY_ISSUE_OPEN:
+            from semantic_memory.models.enums import MemoryQualityIssueStatus
+            from semantic_memory.models.memory_quality import MemoryQualityIssue
+
+            issue_id = uuid.UUID(str(details["issue_id"]))
+            issue = session.get(MemoryQualityIssue, issue_id)
+            if issue is None:
+                return f"memory_quality_issue_missing:{issue_id}"
+            if issue.status != MemoryQualityIssueStatus.OPEN.value:
+                return f"memory_quality_issue_not_open:{issue_id}:{issue.status}"
+
+        elif item.kind == AssumptionKind.STATEMENT_SUPERSESSION_UNCHANGED:
+            statement_id = uuid.UUID(str(details["statement_id"]))
+            row = session.get(Statement, statement_id)
+            if row is None:
+                return f"statement_missing:{statement_id}"
+            expected_status = str(details.get("status"))
+            if row.status != expected_status:
+                return f"statement_status_changed:{statement_id}:{row.status}"
+            expected_succ = details.get("superseded_by_statement_id")
+            current_succ = (
+                None
+                if row.superseded_by_statement_id is None
+                else str(row.superseded_by_statement_id)
+            )
+            if current_succ != (None if expected_succ is None else str(expected_succ)):
+                return f"supersession_edge_changed:{statement_id}"
 
         elif item.kind == AssumptionKind.TIME_EVENT_EXISTS:
             from semantic_memory.models.time_events import TimeEvent
@@ -165,6 +201,122 @@ def verify_assumptions(session: Session, assumptions: list[PlanAssumption]) -> s
             if successor is not None:
                 return f"learning_result_already_superseded:{result_id}"
 
+        elif item.kind == AssumptionKind.SOURCE_AUTHORITY_UNCHANGED:
+            from semantic_memory.services.mutation_plan.source_authority import (
+                authority_fingerprint,
+                check_source_may_supersede,
+            )
+
+            statement_id = uuid.UUID(str(details["statement_id"]))
+            source_id = uuid.UUID(str(details["source_id"]))
+            row = session.get(Statement, statement_id)
+            if row is None:
+                return f"statement_missing:{statement_id}"
+            expected = details.get("authority")
+            current = authority_fingerprint(row)
+            if expected != current:
+                return f"source_authority_changed:{statement_id}"
+            actor_raw = details.get("actor_id")
+            actor_id = None if actor_raw is None else uuid.UUID(str(actor_raw))
+            check = check_source_may_supersede(
+                session, statement=row, source_id=source_id, actor_id=actor_id
+            )
+            if not check.ok:
+                return f"source_authority_denied:{statement_id}:{check.error_code}"
+
+        elif item.kind == AssumptionKind.SOURCE_PERMISSION_UNCHANGED:
+            from semantic_memory.models.provenance import Source
+            from semantic_memory.services.mutation_plan.source_authority import (
+                actor_may_manage_source,
+                source_permission_fingerprint,
+            )
+
+            source_id = uuid.UUID(str(details["source_id"]))
+            actor_id = uuid.UUID(str(details["actor_id"]))
+            source = session.get(Source, source_id)
+            if source is None:
+                return f"source_missing:{source_id}"
+            expected = details.get("permission")
+            if expected != source_permission_fingerprint(source):
+                return f"source_permission_changed:{source_id}"
+            check = actor_may_manage_source(
+                session, actor_id=actor_id, source_id=source_id
+            )
+            if not check.ok:
+                return f"source_permission_denied:{source_id}:{check.error_code}"
+
+        elif item.kind == AssumptionKind.ACTOR_CAPABILITY:
+            from semantic_memory.models.capabilities import Capability
+            from semantic_memory.models.operations import Actor
+            from semantic_memory.services.actors import ActorService
+
+            actor_id = uuid.UUID(str(details["actor_id"]))
+            capability = str(details["capability"])
+            actor = session.get(Actor, actor_id)
+            if actor is None:
+                return f"authorization_revoked:actor_missing:{actor_id}"
+            try:
+                ActorService(session).require_active_actor(actor.name)
+                ActorService(session).require_capability(actor, capability)
+            except Exception as exc:  # noqa: BLE001
+                code = getattr(exc, "error_code", "UNAUTHORIZED_OPERATION")
+                return f"authorization_revoked:{code}:{capability}"
+            _ = Capability
+
+        elif item.kind == AssumptionKind.LEARNER_ACCESS:
+            from semantic_memory.models.capabilities import Capability
+            from semantic_memory.models.operations import Actor
+
+            actor_id = uuid.UUID(str(details["actor_id"]))
+            learner_id = uuid.UUID(str(details["learner_entity_id"]))
+            actor = session.get(Actor, actor_id)
+            if actor is None:
+                return f"authorization_revoked:actor_missing:{actor_id}"
+            caps = {str(item) for item in actor.capabilities}
+            if Capability.ADMIN.value not in caps and actor.name != f"learner:{learner_id}":
+                return f"authorization_revoked:learner_access:{learner_id}"
+
+        elif item.kind == AssumptionKind.MERGE_STATEMENT_SET:
+            source_id = uuid.UUID(str(details["source_entity_id"]))
+            expected = sorted(str(item) for item in (details.get("statement_ids") or []))
+            current_rows = list(
+                session.scalars(
+                    select(Statement.id).where(
+                        (Statement.subject_entity_id == source_id)
+                        | (Statement.object_entity_id == source_id)
+                    )
+                ).all()
+            )
+            current = sorted(str(item) for item in current_rows)
+            if current != expected:
+                return f"merge_statement_set_changed:{source_id}"
+
+        elif item.kind == AssumptionKind.ONTOLOGY_PROPOSAL_APPLYABLE:
+            from semantic_memory.models.enums import ProposalStatus
+            from semantic_memory.models.governance import OntologyProposal
+
+            proposal_id = uuid.UUID(str(details["proposal_id"]))
+            row = session.get(OntologyProposal, proposal_id)
+            if row is None:
+                return f"ontology_proposal_missing:{proposal_id}"
+            if details.get("already_applied"):
+                if row.status != ProposalStatus.ACCEPTED.value:
+                    return f"ontology_proposal_not_accepted:{proposal_id}:{row.status}"
+            elif row.status not in {
+                ProposalStatus.SUBMITTED.value,
+                ProposalStatus.IN_REVIEW.value,
+            }:
+                return f"ontology_proposal_not_applyable:{proposal_id}:{row.status}"
+            expected = details.get("updated_at")
+            if expected is not None:
+                try:
+                    expected_dt = datetime.fromisoformat(str(expected))
+                    if row.updated_at != expected_dt:
+                        return f"ontology_proposal_changed:{proposal_id}"
+                except ValueError:
+                    if row.updated_at.isoformat() != str(expected):
+                        return f"ontology_proposal_changed:{proposal_id}"
+
         else:
             return f"unknown_assumption_kind:{item.kind}"
 
@@ -197,6 +349,38 @@ def entity_active_assumption(entity_id: uuid.UUID) -> PlanAssumption:
     )
 
 
+def statement_asserted_assumption(statement_id: uuid.UUID) -> PlanAssumption:
+    return PlanAssumption(
+        kind=AssumptionKind.STATEMENT_ASSERTED,
+        details={"statement_id": str(statement_id)},
+    )
+
+
+def memory_quality_issue_open_assumption(issue_id: uuid.UUID) -> PlanAssumption:
+    return PlanAssumption(
+        kind=AssumptionKind.MEMORY_QUALITY_ISSUE_OPEN,
+        details={"issue_id": str(issue_id)},
+    )
+
+
+def statement_supersession_unchanged_assumption(
+    *,
+    statement_id: uuid.UUID,
+    status: str,
+    superseded_by_statement_id: uuid.UUID | None,
+) -> PlanAssumption:
+    return PlanAssumption(
+        kind=AssumptionKind.STATEMENT_SUPERSESSION_UNCHANGED,
+        details={
+            "statement_id": str(statement_id),
+            "status": status,
+            "superseded_by_statement_id": None
+            if superseded_by_statement_id is None
+            else str(superseded_by_statement_id),
+        },
+    )
+
+
 def ontology_class_assumption(
     class_id: uuid.UUID,
     class_key: str,
@@ -222,6 +406,60 @@ def ontology_predicate_assumption(
     if revision_id is not None:
         details["revision_id"] = str(revision_id)
     return PlanAssumption(kind=AssumptionKind.ONTOLOGY_PREDICATE, details=details)
+
+
+def ontology_proposal_applyable_assumption(
+    *,
+    proposal_id: uuid.UUID,
+    status: str,
+    updated_at: datetime,
+    already_applied: bool = False,
+) -> PlanAssumption:
+    return PlanAssumption(
+        kind=AssumptionKind.ONTOLOGY_PROPOSAL_APPLYABLE,
+        details={
+            "proposal_id": str(proposal_id),
+            "status": status,
+            "updated_at": updated_at.isoformat(),
+            "already_applied": already_applied,
+        },
+    )
+
+
+def source_authority_unchanged_assumption(
+    *,
+    statement_id: uuid.UUID,
+    source_id: uuid.UUID,
+    authority: dict,
+    actor_id: uuid.UUID | None = None,
+) -> PlanAssumption:
+    details: dict = {
+        "statement_id": str(statement_id),
+        "source_id": str(source_id),
+        "authority": authority,
+    }
+    if actor_id is not None:
+        details["actor_id"] = str(actor_id)
+    return PlanAssumption(
+        kind=AssumptionKind.SOURCE_AUTHORITY_UNCHANGED,
+        details=details,
+    )
+
+
+def source_permission_unchanged_assumption(
+    *,
+    source_id: uuid.UUID,
+    actor_id: uuid.UUID,
+    permission: dict,
+) -> PlanAssumption:
+    return PlanAssumption(
+        kind=AssumptionKind.SOURCE_PERMISSION_UNCHANGED,
+        details={
+            "source_id": str(source_id),
+            "actor_id": str(actor_id),
+            "permission": permission,
+        },
+    )
 
 
 def negative_external_ref_assumption(

@@ -134,7 +134,17 @@ class MutationWorker:
 
             if plan.status == ExecutionPlanStatus.READY.value:
                 if plan.commit_policy == CommitPolicy.AUTO.value:
-                    plan = self._commit.commit(plan, actor_id=plan.actor_id)
+                    from semantic_memory.services.mutation_plan.commit import PlanCommitAudit
+
+                    plan = self._commit.commit(
+                        plan,
+                        actor_id=plan.actor_id,
+                        audit=PlanCommitAudit(
+                            operation_name="execution_plan_worker_commit",
+                            request_id=plan.request_id,
+                            idempotency_key=plan.idempotency_key,
+                        ),
+                    )
                     self._notify_terminal(plan)
                 else:
                     # Explicit async: READY waits for a later commit call.

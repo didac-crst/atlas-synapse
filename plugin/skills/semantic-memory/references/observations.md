@@ -4,7 +4,7 @@ Generic measurements reuse the live `Observation` class and governed
 predicates. Confirm keys via discovery when this workflow has not verified them
 yet; then reuse for subsequent readings.
 
-## Create (atomic `assert_batch`)
+## Create (atomic `stage_changes`)
 
 Link new Observation entities to statements with `client_item_id` /
 `subject_client_item_id` (or `object_client_item_id`). Exactly one subject ref
@@ -36,7 +36,7 @@ with session values; prefer `dry_run=true` first.
   "payload": {
     "request_id": "<uuid>",
     "idempotency_key": "<unique-string>",
-    "dry_run": false,
+    "commit_policy": "explicit",
     "entities": [
       {
         "client_item_id": "obs-1",
@@ -81,12 +81,11 @@ null — not a fabricated noon UTC timestamp.
 
 ### Expected success shape
 
-- `status`: `succeeded` (enum `BatchStatus.SUCCEEDED`)
-- New Observation appears under `created` (entity item `obs-1`)
-- Linked statements appear under `created` (or `reused` on idempotent retry)
-- `ambiguous`, `rejected`, and `ontology_required` are empty
-- On ambiguity / rejection / ontology-required: the batch **rolls back entirely**
-  (no partial Observation left behind)
+- `stage_changes` returns `status=ready` (or `blocked` on ambiguity)
+- Inspect with `get_changeset`, then `commit_changes`
+- Commit returns `status=committed` with `created_entity_ids` /
+  `created_statement_ids`
+- On BLOCKED / STALE / validation failure nothing is committed
 
 ### Identity notes
 
@@ -99,8 +98,8 @@ null — not a fabricated noon UTC timestamp.
 
 ## Correct a bad reading
 
-`correct_statement` on the mistaken statement (usually `numericValue`), not on
-an earlier true reading that simply differs from a newer measurement.
+`stage_changes` `supersedes` on the mistaken statement (usually `numericValue`),
+not on an earlier true reading that simply differs from a newer measurement.
 
 ## Retrieve series
 

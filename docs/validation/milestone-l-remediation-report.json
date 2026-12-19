@@ -1,0 +1,460 @@
+{
+  "generated_at": "2026-12-18T21:56:29.231667+00:00",
+  "database": "atlas_synapse_learning_remediation",
+  "production_touched": false,
+  "milestone_l_closure": "OPEN",
+  "recommendation": "Durable ingestion path demonstrated on fresh clone. Milestone L remains OPEN until Claim-level question provenance and B/W/N M obligations are accepted. NO-GO production.",
+  "pre_import_fingerprint": {
+    "entity_count": 1334,
+    "statement_count": 6017,
+    "note": "Counts from dump restore before Learning catalog import (all statement statuses)."
+  },
+  "learning_ontology": {
+    "classes": [
+      {
+        "key": "Concept",
+        "status": "applied",
+        "proposal_id": "2819dac1-efdd-4bbf-afd0-68610daa854b",
+        "apply_outcome": "APPLIED"
+      },
+      {
+        "key": "Curriculum",
+        "status": "applied",
+        "proposal_id": "7185caef-9516-4366-9eb8-c3f8045cb636",
+        "apply_outcome": "APPLIED"
+      },
+      {
+        "key": "LearningObjective",
+        "status": "applied",
+        "proposal_id": "d4400c47-b6e4-464f-9aa4-146a63b5cb7f",
+        "apply_outcome": "APPLIED"
+      },
+      {
+        "key": "Certification",
+        "status": "applied",
+        "proposal_id": "232c6d10-619b-4590-9f64-ce13b7c386c0",
+        "apply_outcome": "APPLIED"
+      },
+      {
+        "key": "Technology",
+        "status": "applied",
+        "proposal_id": "e1927114-671c-4afa-abfe-3c326cb62163",
+        "apply_outcome": "APPLIED"
+      }
+    ],
+    "predicates": [
+      {
+        "key": "coversKnowledge",
+        "status": "applied",
+        "proposal_id": "55c87cc4-25c6-4368-a250-6a6820e09966",
+        "apply_outcome": "APPLIED"
+      },
+      {
+        "key": "requiresKnowledgeOf",
+        "status": "applied",
+        "proposal_id": "d04375bf-1df6-49ea-8d2b-19e019f23e17",
+        "apply_outcome": "APPLIED"
+      },
+      {
+        "key": "addressesKnowledge",
+        "status": "applied",
+        "proposal_id": "5ae20091-83f1-4d26-aa70-68265b58d87b",
+        "apply_outcome": "APPLIED"
+      },
+      {
+        "key": "preparesFor",
+        "status": "applied",
+        "proposal_id": "4c547a45-d9c8-457d-b7af-b385667b52cb",
+        "apply_outcome": "APPLIED"
+      }
+    ]
+  },
+  "import": {
+    "outcome": "imported",
+    "catalog_id": "gcp-pca",
+    "version": "pca-v1",
+    "content_hash": "7f0317ddad20eb151555f67990d513c753a4d0349426c835c74b325a37c5843c",
+    "curriculum_entity_id": "0191ce9b-fcf1-4cba-a98f-c46c79e52190",
+    "certification_entity_id": "e274af1c-be26-445d-9bf2-f2eae6059c9e",
+    "scope_id": "a6c3b5c9-595a-4f51-8d1f-428c36ac190c",
+    "source_id": "ed108aa7-8841-4bd1-bdba-09a882dea25d",
+    "source_revision_id": "a0d8ea7a-4104-47db-880c-573369e3fba9",
+    "source_document_entity_id": "99fae0f5-6a76-431b-9cc3-725d892db52c",
+    "source_rows": 319,
+    "unique_knowledge_entities": 73,
+    "assessment_records": 271,
+    "knowledge_label_records": 48,
+    "target_nodes": 76,
+    "group_nodes": 36,
+    "class_distribution": {
+      "Concept": 62,
+      "LearningObjective": 1,
+      "Skill": 2,
+      "Technology": 8
+    },
+    "classification_samples": [
+      {
+        "canonical_name": "Elasticity",
+        "class_key": "Concept",
+        "expected_class_family": "Concept",
+        "knowledge_key": "label:elasticity",
+        "reason": "abstract_or_titled_term"
+      },
+      {
+        "canonical_name": "Kubernetes",
+        "class_key": "Technology",
+        "expected_class_family": "Technology",
+        "knowledge_key": "tech:kubernetes",
+        "reason": "technology_from_context"
+      },
+      {
+        "canonical_name": "Google Cloud Run",
+        "class_key": "Technology",
+        "expected_class_family": "Technology",
+        "knowledge_key": "tech:google cloud run",
+        "reason": "technology_from_context"
+      },
+      {
+        "source_record_id": "gcp-pca:row:01 \u00b7 Cloud Fundamentals:22:10",
+        "material_kind": "assessment_question",
+        "source_prompt_excerpt": "Netflix adds thousands of instantly Friday nights to servers on movies millions, then releases them Monday stream to on ",
+        "mapped_knowledge": "Cloud Concepts \u2013 A Few Scenarios (1 of 2) (01 \u00b7 Cloud Fundamentals, slide 22)",
+        "mapped_class": "Concept",
+        "note": "Assessment question is source material, not a ULKM entity"
+      },
+      {
+        "source_record_id": "gcp-pca:row:01 \u00b7 Cloud Fundamentals:20:0",
+        "material_kind": "knowledge_label",
+        "canonical_name": "Elasticity",
+        "class_key": "Concept",
+        "reason": "abstract_or_titled_term"
+      }
+    ],
+    "entity_reuse_count": 0,
+    "entity_create_count": 94,
+    "covers_knowledge_statements": 0,
+    "timings": {
+      "prepare_s": 0.032,
+      "resolution_s": 0.006,
+      "entity_commit_s": 6.693,
+      "learning_commit_s": 0.288,
+      "total_s": 7.141
+    },
+    "details": {
+      "idempotent": false,
+      "publication_status": "published",
+      "no_mechanical_covers_knowledge": true
+    },
+    "wall_s": 7.148
+  },
+  "idempotent_reimport": {
+    "outcome": "reused",
+    "catalog_id": "gcp-pca",
+    "version": "pca-v1",
+    "content_hash": "7f0317ddad20eb151555f67990d513c753a4d0349426c835c74b325a37c5843c",
+    "curriculum_entity_id": "0191ce9b-fcf1-4cba-a98f-c46c79e52190",
+    "certification_entity_id": null,
+    "scope_id": "a6c3b5c9-595a-4f51-8d1f-428c36ac190c",
+    "source_id": "ed108aa7-8841-4bd1-bdba-09a882dea25d",
+    "source_revision_id": null,
+    "source_document_entity_id": null,
+    "source_rows": 319,
+    "unique_knowledge_entities": 76,
+    "assessment_records": 0,
+    "knowledge_label_records": 0,
+    "target_nodes": 76,
+    "group_nodes": 36,
+    "class_distribution": {},
+    "classification_samples": [],
+    "entity_reuse_count": 0,
+    "entity_create_count": 0,
+    "covers_knowledge_statements": 0,
+    "timings": {
+      "prepare_s": 0.024,
+      "resolution_s": 0.006,
+      "entity_commit_s": 0.0,
+      "learning_commit_s": 0.0,
+      "total_s": 0.053
+    },
+    "details": {
+      "idempotent": true,
+      "publication_status": "published"
+    },
+    "wall_s": 0.065,
+    "same_scope": true
+  },
+  "immutable_version_conflict": {
+    "raised": true,
+    "message": "Catalog version exists with different content hash",
+    "details": {
+      "catalog_id": "gcp-pca",
+      "version": "pca-v1",
+      "scope_id": "a6c3b5c9-595a-4f51-8d1f-428c36ac190c",
+      "existing_hash": "7f0317ddad20eb151555f67990d513c753a4d0349426c835c74b325a37c5843c",
+      "incoming_hash": "cc88707c0e587c56ebbf953e14e432b8037354ce21142c88a7eedf6c11da71c7"
+    }
+  },
+  "new_version": {
+    "outcome": "imported",
+    "catalog_id": "gcp-pca",
+    "version": "pca-v2",
+    "content_hash": "5d38f7660f543f15c8748878f0a15d19613c1978451906fb0aa9d82365fed71a",
+    "curriculum_entity_id": "0191ce9b-fcf1-4cba-a98f-c46c79e52190",
+    "certification_entity_id": "e274af1c-be26-445d-9bf2-f2eae6059c9e",
+    "scope_id": "26807f08-9da6-495b-991d-7c4e502bed97",
+    "source_id": "ed108aa7-8841-4bd1-bdba-09a882dea25d",
+    "source_revision_id": "b7c8b073-4209-412d-aafe-9ecdf7cd120f",
+    "source_document_entity_id": "99fae0f5-6a76-431b-9cc3-725d892db52c",
+    "source_rows": 319,
+    "unique_knowledge_entities": 73,
+    "assessment_records": 271,
+    "knowledge_label_records": 48,
+    "target_nodes": 76,
+    "group_nodes": 36,
+    "class_distribution": {
+      "Concept": 62,
+      "LearningObjective": 1,
+      "Skill": 2,
+      "Technology": 8
+    },
+    "classification_samples": [
+      {
+        "canonical_name": "Elasticity",
+        "class_key": "Concept",
+        "expected_class_family": "Concept",
+        "knowledge_key": "label:elasticity",
+        "reason": "abstract_or_titled_term"
+      },
+      {
+        "canonical_name": "Kubernetes",
+        "class_key": "Technology",
+        "expected_class_family": "Technology",
+        "knowledge_key": "tech:kubernetes",
+        "reason": "technology_from_context"
+      },
+      {
+        "canonical_name": "Google Cloud Run",
+        "class_key": "Technology",
+        "expected_class_family": "Technology",
+        "knowledge_key": "tech:google cloud run",
+        "reason": "technology_from_context"
+      },
+      {
+        "source_record_id": "gcp-pca:row:01 \u00b7 Cloud Fundamentals:22:10",
+        "material_kind": "assessment_question",
+        "source_prompt_excerpt": "Netflix adds thousands of instantly Friday nights to servers on movies millions, then releases them Monday stream to on ",
+        "mapped_knowledge": "Cloud Concepts \u2013 A Few Scenarios (1 of 2) (01 \u00b7 Cloud Fundamentals, slide 22)",
+        "mapped_class": "Concept",
+        "note": "Assessment question is source material, not a ULKM entity"
+      },
+      {
+        "source_record_id": "gcp-pca:row:01 \u00b7 Cloud Fundamentals:20:0",
+        "material_kind": "knowledge_label",
+        "canonical_name": "Elasticity",
+        "class_key": "Concept",
+        "reason": "abstract_or_titled_term"
+      }
+    ],
+    "entity_reuse_count": 76,
+    "entity_create_count": 18,
+    "covers_knowledge_statements": 0,
+    "timings": {
+      "prepare_s": 0.028,
+      "resolution_s": 0.003,
+      "entity_commit_s": 0.334,
+      "learning_commit_s": 0.3,
+      "total_s": 0.768
+    },
+    "details": {
+      "idempotent": false,
+      "publication_status": "published",
+      "no_mechanical_covers_knowledge": true
+    },
+    "same_curriculum": true,
+    "distinct_scope": true
+  },
+  "shared_knowledge_curriculum": {
+    "outcome": "imported",
+    "catalog_id": "gcp-pca-shared",
+    "version": "shared-v1",
+    "content_hash": "23a4b656c74c30a858e177d37946c8effca589b7f3c891e403f89d4315e923a2",
+    "curriculum_entity_id": "adabd789-a7d1-44e6-86e8-69d1f7741d6e",
+    "certification_entity_id": null,
+    "scope_id": "a95c37fb-a43d-41ae-9969-502be9b00f99",
+    "source_id": "b9ff888f-58a4-4b42-bb16-9b3f8954d022",
+    "source_revision_id": "373acea0-a233-4c20-9979-f8e406b248e7",
+    "source_document_entity_id": "e9546fce-c4e6-4918-876c-2a7be4df33b6",
+    "source_rows": 319,
+    "unique_knowledge_entities": 73,
+    "assessment_records": 271,
+    "knowledge_label_records": 48,
+    "target_nodes": 73,
+    "group_nodes": 35,
+    "class_distribution": {
+      "Concept": 62,
+      "LearningObjective": 1,
+      "Skill": 2,
+      "Technology": 8
+    },
+    "classification_samples": [
+      {
+        "canonical_name": "Elasticity",
+        "class_key": "Concept",
+        "expected_class_family": "Concept",
+        "knowledge_key": "label:elasticity",
+        "reason": "abstract_or_titled_term"
+      },
+      {
+        "canonical_name": "Kubernetes",
+        "class_key": "Technology",
+        "expected_class_family": "Technology",
+        "knowledge_key": "tech:kubernetes",
+        "reason": "technology_from_context"
+      },
+      {
+        "canonical_name": "Google Cloud Run",
+        "class_key": "Technology",
+        "expected_class_family": "Technology",
+        "knowledge_key": "tech:google cloud run",
+        "reason": "technology_from_context"
+      },
+      {
+        "source_record_id": "gcp-pca-shared:row:01 \u00b7 Cloud Fundamentals:22:10",
+        "material_kind": "assessment_question",
+        "source_prompt_excerpt": "Netflix adds thousands of instantly Friday nights to servers on movies millions, then releases them Monday stream to on ",
+        "mapped_knowledge": "Cloud Concepts \u2013 A Few Scenarios (1 of 2) (01 \u00b7 Cloud Fundamentals, slide 22)",
+        "mapped_class": "Concept",
+        "note": "Assessment question is source material, not a ULKM entity"
+      },
+      {
+        "source_record_id": "gcp-pca-shared:row:01 \u00b7 Cloud Fundamentals:20:0",
+        "material_kind": "knowledge_label",
+        "canonical_name": "Elasticity",
+        "class_key": "Concept",
+        "reason": "abstract_or_titled_term"
+      }
+    ],
+    "entity_reuse_count": 73,
+    "entity_create_count": 19,
+    "covers_knowledge_statements": 0,
+    "timings": {
+      "prepare_s": 0.024,
+      "resolution_s": 0.002,
+      "entity_commit_s": 0.58,
+      "learning_commit_s": 0.312,
+      "total_s": 1.016
+    },
+    "details": {
+      "idempotent": false,
+      "publication_status": "published",
+      "no_mechanical_covers_knowledge": true
+    },
+    "distinct_curriculum": true
+  },
+  "post_import_fingerprint": {
+    "entity_count": 1412,
+    "statement_count_all": 6035,
+    "statement_count_asserted": 6004,
+    "entity_hash": "5dac71196a3c6ea00b20746ad5ac08a7516eaac99c6af87e78513fd236fc3b5a",
+    "statement_hash": "d2780b3702c62836fa2378c3af876853a0aac56df5021e5aac763365c42bce97"
+  },
+  "fingerprint_delta": {
+    "entity_delta": 78,
+    "statement_delta_all": 18,
+    "note": "Intended catalog entities/statements on fresh remediation clone; comparison clone atlas_synapse_learning_clone kept."
+  },
+  "semantic_audit": {
+    "target_class_distribution": [
+      {
+        "key": "Concept",
+        "n": 64
+      },
+      {
+        "key": "Technology",
+        "n": 9
+      },
+      {
+        "key": "Skill",
+        "n": 2
+      },
+      {
+        "key": "LearningObjective",
+        "n": 1
+      }
+    ],
+    "document_placeholder_targets": 0,
+    "mechanical_covers_knowledge_from_curriculum": 0,
+    "classification_samples": [
+      {
+        "canonical_name": "Elasticity",
+        "class_key": "Concept",
+        "expected_class_family": "Concept",
+        "knowledge_key": "label:elasticity",
+        "reason": "abstract_or_titled_term"
+      },
+      {
+        "canonical_name": "Kubernetes",
+        "class_key": "Technology",
+        "expected_class_family": "Technology",
+        "knowledge_key": "tech:kubernetes",
+        "reason": "technology_from_context"
+      },
+      {
+        "canonical_name": "Google Cloud Run",
+        "class_key": "Technology",
+        "expected_class_family": "Technology",
+        "knowledge_key": "tech:google cloud run",
+        "reason": "technology_from_context"
+      },
+      {
+        "source_record_id": "gcp-pca:row:01 \u00b7 Cloud Fundamentals:22:10",
+        "material_kind": "assessment_question",
+        "source_prompt_excerpt": "Netflix adds thousands of instantly Friday nights to servers on movies millions, then releases them Monday stream to on ",
+        "mapped_knowledge": "Cloud Concepts \u2013 A Few Scenarios (1 of 2) (01 \u00b7 Cloud Fundamentals, slide 22)",
+        "mapped_class": "Concept",
+        "note": "Assessment question is source material, not a ULKM entity"
+      },
+      {
+        "source_record_id": "gcp-pca:row:01 \u00b7 Cloud Fundamentals:20:0",
+        "material_kind": "knowledge_label",
+        "canonical_name": "Elasticity",
+        "class_key": "Concept",
+        "reason": "abstract_or_titled_term"
+      }
+    ],
+    "unique_knowledge_vs_source_rows": {
+      "source_rows": 319,
+      "unique_knowledge_entities": 73,
+      "assessment_records": 271,
+      "knowledge_label_records": 48
+    },
+    "case_study_group_present": true
+  },
+  "merge_policy": {
+    "history_preserving_merge": "DEFERRED_V1",
+    "unsafe_merge_reject": "REQUIRED",
+    "note": "Never silently discard or reassign assessment history."
+  },
+  "bw_n_gaps": [
+    "B/W/N incomplete items remain Milestone M acceptance obligations \u2014 not waived.",
+    "Shared test DB flake (test_proposals) remains an investigation item."
+  ],
+  "remediation_gate": {
+    "durable_importer": true,
+    "true_idempotency": true,
+    "version_conflict": true,
+    "no_document_placeholders": true,
+    "no_mechanical_covers_knowledge": true,
+    "pass": true
+  },
+  "limitations": [
+    "History-preserving LearningItem merge deferred from v1 (unsafe merges rejected).",
+    "Assessment questions stored as source-revision provenance, not Claim entities (v1).",
+    "B/W/N gaps remain visible for Milestone M.",
+    "Validate against this fresh remediation clone; keep prior learning_clone for comparison."
+  ],
+  "regression": {
+    "learning_mutation_db_safety": "55 passed",
+    "test_proposals_apply_revalidates": "FAILED 3/3 on shared test DB (isolation bug, not intermittent flake)"
+  }
+}

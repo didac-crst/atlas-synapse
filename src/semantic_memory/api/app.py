@@ -8,6 +8,7 @@ from semantic_memory import __version__
 from semantic_memory.api.actors import router as actors_router
 from semantic_memory.api.admin import router as admin_router
 from semantic_memory.api.auth import HttpApiTokenMiddleware
+from semantic_memory.api.write_surface import HttpGovernedWriteGateMiddleware
 from semantic_memory.api.batches import router as batches_router
 from semantic_memory.api.conflicts import router as conflicts_router
 from semantic_memory.api.entities import router as entities_router
@@ -31,7 +32,7 @@ from semantic_memory.observability.logging import configure_logging
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Create and configure the FastAPI application."""
     cfg = settings or get_settings()
-    cfg.validate_production_secrets()
+    cfg.validate_runtime_guards()
     configure_logging(cfg.log_level)
     configure_engine(cfg)
 
@@ -44,6 +45,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = cfg
     # Outer middleware runs first on the way in; timing wraps auth + handlers.
     app.add_middleware(ReadTimingMiddleware)
+    app.add_middleware(HttpGovernedWriteGateMiddleware, settings=cfg)
     app.add_middleware(HttpApiTokenMiddleware, settings=cfg)
     register_exception_handlers(app)
     app.include_router(health_router)

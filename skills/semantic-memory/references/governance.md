@@ -6,40 +6,26 @@ Visibility ≠ authorization. Even listed tools may reject writes without the
 right actor capabilities. Ontology apply revalidates at commit; there is no
 force path.
 
-Prefer `dry_run=true` to preview mutations. Dry-run does not persist knowledge
-writes.
+Preview governed writes with `stage_changes` + `commit_policy=explicit`, then
+`get_changeset` (`preview`). Commit only after the preview matches intent.
+A READY plan is immutable.
 
-## Provenance on the agent surface (what is actually available)
+## Provenance on the Option B surface
 
-| Capability | Agent surface (22 tools) | Advanced / HTTP |
+| Capability | Option B | Compatibility `agent` |
 | --- | --- | --- |
-| Assert / correct / retract facts | Yes | Yes |
-| `ensure_source` | Yes | Yes |
-| `ingest_source_content` / `get_source_content` / `search_source_content` | Yes | Yes |
-| `add_evidence` (statement↔source link) | **No** (typical) | Yes |
-| Optional `confidence` on assert/correct | Yes (statement field) | Yes |
-| Optional statement `metadata` | Yes where the request schema allows | Yes |
-| PDF / binary blob ingest | **No** | **No** (text formats only) |
+| Assert / correct / retract facts | `stage_changes` | Also legacy tools |
+| Ensure source / ingest body | `stage_changes` `sources` / `source_contents` | Also `ensure_source` / `ingest_source_content` |
+| Read/search document bodies | `get_source_content` / `search_source_content` | Same |
+| Statement↔source evidence | `stage_changes` `evidence` | `add_evidence` remains advanced |
+| Optional `confidence` / `metadata` | Yes on plan statements | Yes |
+| PDF / binary blob ingest | **No** | **No** |
 
-**What the agent can do today**
-
-- Persist domain Statements / Observation batches.
-- Create/reuse Sources and attach **text** document revisions (HTML/Markdown/text),
-  including OCR transcriptions on an existing Document via `document_entity_id`.
-- Read and search stored document bodies.
-- Optionally set `confidence` when the schema allows.
-
-**What the agent still cannot do on the default ChatGPT catalog**
-
-- Attach Evidence rows linking a *statement* to a source/excerpt (`add_evidence`
-  advanced). Document *body* storage does not require this.
-- Ingest PDF/binary files — use OCR/transcription text instead and say so.
-
-**Honesty rule:** If only a fact was stored (no `ensure_source` /
-`ingest_source_content`), say the **fact** was recorded — do not claim a
-document body or evidence link was attached. If document text was ingested,
-say the **text revision** was stored — do not claim a PDF binary was stored.
-If `add_evidence` was not called, do not claim statement-level evidence rows.
+**Honesty rule:** If only a fact was stored, say the **fact** was recorded —
+do not claim a document body or evidence link was attached. If document text
+was ingested, say the **text revision** was stored — do not claim a PDF binary
+was stored. If no evidence op committed, do not claim statement-level evidence
+rows.
 
 Unknown source reliability stays null when provenance APIs are used — null is
 not “perfect reliability”.
@@ -55,7 +41,7 @@ MCP registration. See `knowledge-evolution.md`. Do not invent a resolve.
 ## Quality / supersession repair
 
 If responses surface memory-quality issues about supersession integrity, use
-`repair_supersession_integrity` with the given `issue_id` and an explicit
+`stage_changes` `supersession_repairs` with the given `issue_id` and an explicit
 `successor_statement_id`. Do not guess successors.
 
 ## Governance error recovery

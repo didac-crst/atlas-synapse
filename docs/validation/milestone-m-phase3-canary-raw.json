@@ -1,0 +1,73 @@
+{
+  "compatibility": {
+    "tool_count": 31,
+    "legacy_and_new_advertised": true,
+    "schema_discovery": true,
+    "stage_get_commit": "77390c3d-f6f4-423a-9745-7de700e20ad3",
+    "nested_entity_assert": "efc8da2f-000d-4ba9-8b23-25bc71d37a3d",
+    "correction_supersede": "3966649b-aad3-415f-95e8-c8bf977d7781",
+    "ambiguity_blocked": "0d155650-9966-4c24-abcc-b07c20108ba9",
+    "clarification_new_prepare": "93071bfb-3b61-4602-a70d-0ebf4e89b191",
+    "stale_response": "STALE_ASSUMPTIONS",
+    "source_provenance": "47024bc1-f13e-402e-a5b4-ac82a652e7f1",
+    "source_authority_ordinary_supersede_blocked": "blocked",
+    "source_managed_supersede": "e8bc349c-d546-4c47-af69-fa6494521d54",
+    "ontology_draft": {
+      "proposal_id": "654e5088-2be7-4a51-97e3-281f9fca5609",
+      "status": "in_review"
+    },
+    "ontology_apply_via_plan": "645666f3-2e46-43fc-a2ba-b63b19f1c467",
+    "ontology_apply_denied_without_capability": "UNAUTHORIZED_OPERATION",
+    "async_worker_commit": "8ec1bb7c-f77b-43de-86e1-834a4f1cb164",
+    "worker_retained_actor_authz": {
+      "status": "blocked",
+      "error_code": null
+    }
+  },
+  "clean_break": {
+    "tool_count": 22,
+    "legacy_writes_absent": true,
+    "schema_discovery": true,
+    "dispatch_assert_statement_rejected": true,
+    "dispatch_correct_statement_rejected": true,
+    "dispatch_apply_ontology_proposal_rejected": true,
+    "stage_get_commit": "fbf60c40-2095-4dca-a6d4-7ee2f8a07ea0",
+    "nested_entity_assert": "6591e065-1c7d-4f97-af00-fad009373719",
+    "correction_supersede": "ebbee0e0-facc-468d-b3e6-3257fa74707a",
+    "ambiguity_blocked": "d9763db7-48b0-47de-af60-077e0034b240",
+    "clarification_new_prepare": "ae2f652b-f14b-4724-a6dd-52ed9b4e93bb",
+    "stale_response": "STALE_ASSUMPTIONS",
+    "source_provenance": "f5c0286e-2fd9-4727-b82b-73fa488c14a5",
+    "source_authority_ordinary_supersede_blocked": "blocked",
+    "source_managed_supersede": "2e466e64-b9a0-4623-975e-5530014e7957",
+    "ontology_draft": {
+      "proposal_id": "6e9beddb-3d2f-4483-b481-c5096808e82d",
+      "status": "in_review"
+    },
+    "ontology_apply_via_plan": "291607a0-7772-4d6c-8cf5-88292e7d0b4f",
+    "ontology_apply_denied_without_capability": "UNAUTHORIZED_OPERATION",
+    "async_worker_commit": "5aafd5ec-001b-44ba-84a1-a7d6751b260b",
+    "worker_retained_actor_authz": {
+      "status": "blocked",
+      "error_code": null
+    }
+  },
+  "http": {
+    "compat_live": {
+      "status": 200,
+      "body": {
+        "status": "ok"
+      }
+    },
+    "clean_live": {
+      "status": 200,
+      "body": {
+        "status": "ok"
+      }
+    },
+    "clean_legacy_write_gate": true,
+    "clean_prepare_commit": "b9150ce6-aefd-4aff-8870-23b43711bb21",
+    "clean_read_preserved": true
+  },
+  "failures": []
+}

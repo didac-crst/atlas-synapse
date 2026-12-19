@@ -164,14 +164,20 @@ def test_operations_list_omits_payloads_and_orders(admin_client: TestClient) -> 
     assert ensure.status_code == 200
 
     created = admin_client.post(
-        "/v1/entities",
+        "/v1/execution-plans/prepare",
         headers=_api_headers(),
         json={
             "actor_key": "ops-writer",
             "request_id": str(uuid.uuid4()),
             "idempotency_key": str(uuid.uuid4()),
-            "canonical_name": f"Inspect Person {uuid.uuid4()}",
-            "class_key": "Person",
+            "commit_policy": "auto",
+            "entities": [
+                {
+                    "client_item_id": "e1",
+                    "canonical_name": f"Inspect Person {uuid.uuid4()}",
+                    "class_key": "Person",
+                }
+            ],
         },
     )
     assert created.status_code == 200
@@ -179,7 +185,7 @@ def test_operations_list_omits_payloads_and_orders(admin_client: TestClient) -> 
     listed = admin_client.get(
         "/v1/admin/operations",
         headers=_admin_headers(),
-        params={"actor_key": "ops-writer", "operation_name": "create_entity"},
+        params={"actor_key": "ops-writer", "operation_name": "execution_plan_auto_commit"},
     )
     assert listed.status_code == 200
     body = listed.json()
@@ -188,7 +194,7 @@ def test_operations_list_omits_payloads_and_orders(admin_client: TestClient) -> 
     first = body["items"][0]
     assert "request_payload" not in first
     assert "response_payload" not in first
-    assert first["operation_name"] == "create_entity"
+    assert first["operation_name"] == "execution_plan_auto_commit"
 
     detail = admin_client.get(
         f"/v1/admin/operations/{first['id']}",

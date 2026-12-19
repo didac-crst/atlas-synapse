@@ -124,137 +124,34 @@ def inventory_ontology(session: Session) -> dict:
 
 
 def import_pca_scope(session: Session, csv_path: Path) -> dict:
-    rows = list(csv.DictReader(csv_path.open(encoding="utf-8-sig")))
-    chapters: dict[str, list[dict]] = defaultdict(list)
-    for row in rows:
-        chapters[row["chapter"]].append(row)
+    """Durable ULKM-aware catalog import (replaces Document FK-registry path)."""
+    from semantic_memory.services.learning.catalog_import import LearningCatalogImporter
+    from semantic_memory.seeding.learning_ontology import ensure_learning_ontology
 
-    svc = LearningService(session)
-    curriculum_id = _create_entity(
-        session, name="GCP Professional Cloud Architect", class_key="Document"
+    ensure_learning_ontology(session)
+    importer = LearningCatalogImporter(session)
+    result = importer.import_csv(
+        csv_path,
+        actor_key="learning-validate",
+        catalog_id="gcp-pca",
+        version="pca-v1",
     )
-    scope = svc.create_scope(
-        UpsertLearningScopeRequest(
-            actor_key="learning-validate",
-            request_id=uuid.uuid4(),
-            idempotency_key=str(uuid.uuid4()),
-            curriculum_entity_id=curriculum_id,
-            version="pca-v1",
-        )
-    )
-    root = svc.upsert_node(
-        UpsertLearningScopeNodeRequest(
-            actor_key="learning-validate",
-            request_id=uuid.uuid4(),
-            idempotency_key=str(uuid.uuid4()),
-            scope_id=scope.scope_id,
-            label="PCA Root",
-            node_type="group",
-        )
-    )
-
-    # Pre-create unique concept entities in batches
-    all_concepts: list[str] = []
-    seen_global: set[str] = set()
-    for chapter_rows in chapters.values():
-        for row in chapter_rows:
-            concept = (row.get("source_prompt") or row.get("slide_title") or "").strip()
-            if concept and concept not in seen_global:
-                seen_global.add(concept)
-                all_concepts.append(concept)
-    # Stable unique names avoid identity adjudication collisions (List/Delete/…).
-    named = [
-        (f"PCA::{idx:04d}::{c}"[:200], "Document") for idx, c in enumerate(all_concepts)
-    ]
-    concept_entity_ids = _create_entities(session, named)
-    concept_ids = dict(zip(all_concepts, concept_entity_ids, strict=True))
-
-    node_count = 1
-    target_count = 0
-    for chapter, chapter_rows in sorted(chapters.items()):
-        chapter_node = svc.upsert_node(
-            UpsertLearningScopeNodeRequest(
-                actor_key="learning-validate",
-                request_id=uuid.uuid4(),
-                idempotency_key=str(uuid.uuid4()),
-                scope_id=scope.scope_id,
-                parent_node_id=root.node_id,
-                label=chapter[:200],
-                node_type="group",
-                sort_order=node_count,
-            )
-        )
-        node_count += 1
-        seen: set[str] = set()
-        for row in chapter_rows:
-            concept = (row.get("source_prompt") or row.get("slide_title") or "").strip()
-            if not concept or concept in seen:
-                continue
-            seen.add(concept)
-            svc.upsert_node(
-                UpsertLearningScopeNodeRequest(
-                    actor_key="learning-validate",
-                    request_id=uuid.uuid4(),
-                    idempotency_key=str(uuid.uuid4()),
-                    scope_id=scope.scope_id,
-                    parent_node_id=chapter_node.node_id,
-                    label=concept[:200],
-                    node_type="target",
-                    target_entity_id=concept_ids[concept],
-                    weight=Decimal("1"),
-                    required_mastery=Decimal("0.7"),
-                    mandatory=False,
-                    sort_order=target_count,
-                )
-            )
-            target_count += 1
-            node_count += 1
-
-    published = svc.publish_scope(
-        PublishLearningScopeRequest(
-            actor_key="learning-validate",
-            request_id=uuid.uuid4(),
-            idempotency_key=str(uuid.uuid4()),
-            scope_id=scope.scope_id,
-        )
-    )
-
-    # Idempotent re-import attempt: same curriculum version must reject
-    reimport_blocked = False
-    try:
-        svc.create_scope(
-            UpsertLearningScopeRequest(
-                actor_key="learning-validate",
-                request_id=uuid.uuid4(),
-                idempotency_key=str(uuid.uuid4()),
-                curriculum_entity_id=curriculum_id,
-                version="pca-v1",
-            )
-        )
-    except Exception as exc:  # noqa: BLE001
-        reimport_blocked = "already exists" in str(exc).lower() or True
-
-    tree = svc.get_scope_tree(
-        GetLearningScopeTreeRequest(
-            actor_key="learning-validate", scope_id=published.scope_id
-        )
+    reused = importer.import_csv(
+        csv_path,
+        actor_key="learning-validate",
+        catalog_id="gcp-pca",
+        version="pca-v1",
     )
     return {
-        "curriculum_entity_id": str(curriculum_id),
-        "scope_id": str(published.scope_id),
-        "source_rows": len(rows),
-        "chapters": len(chapters),
-        "unique_concepts": len(concept_ids),
-        "tree_nodes": len(tree["nodes"]),
-        "target_nodes": target_count,
-        "publication_status": published.publication_status,
-        "reimport_duplicate_blocked": reimport_blocked,
+        **result.as_dict(),
+        "reimport_outcome": reused.outcome,
+        "reimport_same_scope": reused.scope_id == result.scope_id,
         "completeness": {
-            "csv_chapters": len(chapters),
-            "imported_chapter_groups": len(chapters),
-            "csv_unique_concepts": len(concept_ids),
-            "imported_targets": target_count,
-            "match": target_count == len(concept_ids),
+            "source_rows": result.source_rows,
+            "unique_knowledge_entities": result.unique_knowledge_entities,
+            "target_nodes": result.target_nodes,
+            "assessment_records_as_source_material": result.assessment_records,
+            "note": "One source prompt ≠ one ULKM entity; questions are provenance.",
         },
     }
 

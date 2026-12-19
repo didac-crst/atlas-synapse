@@ -946,7 +946,113 @@ class LearningService:
             ),
         }
 
+    def commit_scope_tree(
+        self,
+        *,
+        actor_key: str,
+        request_id: uuid.UUID,
+        idempotency_key: str,
+        actions: list[dict[str, Any]],
+        curriculum_entity_id: uuid.UUID,
+        scope_id: uuid.UUID,
+        intent: dict[str, Any],
+        trace_id: str | None = None,
+    ) -> LearningScopeView:
+        """Atomically apply scope + nodes (+ optional publish) in one LEARNING_APPLY.
+
+        Used by durable catalog import so a failed import cannot leave a
+        partially published curriculum. Publish actions are validated against
+        the in-plan tree (DB does not yet contain the new nodes).
+        """
+        actor = self._actors.require_active_actor(actor_key)
+        self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
+        self._require_entity(curriculum_entity_id)
+        if any(a.get("type") == "publish_scope" for a in actions):
+            self._validate_publish_actions(actions)
+        assumptions = [entity_active_assumption(curriculum_entity_id)]
+        for action in actions:
+            if action.get("type") != "upsert_node":
+                continue
+            row = action.get("row") or {}
+            if row.get("target_entity_id"):
+                assumptions.append(
+                    entity_active_assumption(uuid.UUID(str(row["target_entity_id"])))
+                )
+        self._submit(
+            actor_key=actor_key,
+            request_id=request_id,
+            idempotency_key=idempotency_key,
+            trace_id=trace_id,
+            actions=actions,
+            assumptions=assumptions,
+            client_id_map={"scope": scope_id},
+            intent=intent,
+        )
+        scope = self._repo.get_scope(scope_id)
+        if scope is None:
+            raise ValidationFailedError(
+                "Scope missing after catalog tree commit",
+                details={"scope_id": str(scope_id)},
+            )
+        return self._scope_view(scope)
+
     # --- internals ---
+
+    @staticmethod
+    def _validate_publish_actions(actions: list[dict[str, Any]]) -> None:
+        """Validate an in-plan tree the same way publish validates a persisted tree."""
+        nodes = [
+            action["row"]
+            for action in actions
+            if action.get("type") == "upsert_node" and action.get("row")
+        ]
+        if not nodes:
+            raise ValidationFailedError("Cannot publish empty scope", details={})
+        roots = [n for n in nodes if n.get("parent_node_id") is None]
+        if len(roots) != 1:
+            raise ValidationFailedError(
+                "Published scope must have exactly one root",
+                details={"root_count": len(roots)},
+            )
+        by_id = {str(n["id"]): n for n in nodes}
+        children: dict[str | None, list[dict[str, Any]]] = {}
+        for node in nodes:
+            parent = node.get("parent_node_id")
+            parent_key = None if parent is None else str(parent)
+            if parent_key is not None and parent_key not in by_id:
+                raise ValidationFailedError(
+                    "Disconnected parent reference",
+                    details={"node_id": str(node["id"])},
+                )
+            children.setdefault(parent_key, []).append(node)
+        seen: set[str] = set()
+        stack = [str(roots[0]["id"])]
+        while stack:
+            current = stack.pop()
+            if current in seen:
+                raise ValidationFailedError(
+                    "Cycle detected in scope tree", details={"node_id": current}
+                )
+            seen.add(current)
+            for child in children.get(current, []):
+                stack.append(str(child["id"]))
+        if len(seen) != len(nodes):
+            raise ValidationFailedError(
+                "Disconnected branches in scope tree",
+                details={"reachable": len(seen), "total": len(nodes)},
+            )
+        targets = [n for n in nodes if n.get("node_type") == "target"]
+        if not targets:
+            raise ValidationFailedError(
+                "Published scope requires at least one assessable target",
+                details={},
+            )
+        for node in targets:
+            if not node.get("target_entity_id"):
+                raise ValidationFailedError(
+                    "Target nodes require target_entity_id",
+                    details={"node_id": str(node.get("id"))},
+                )
 
     def _submit(
         self,

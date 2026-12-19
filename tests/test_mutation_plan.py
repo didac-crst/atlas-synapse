@@ -11,12 +11,13 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from semantic_memory.exceptions import IdempotencyKeyReusedError, ValidationFailedError
-from semantic_memory.models import ActorType, Entity, Statement
+from semantic_memory.models import ActorType, Entity, OperationLog, Statement
 from semantic_memory.models.enums import (
     CommitPolicy,
     EntityStatus,
     ExecutionMode,
     ExecutionPlanStatus,
+    OperationStatus,
 )
 from semantic_memory.models.execution_plans import ExecutionPlan
 from semantic_memory.models.ontology import OntologyPredicate, OntologyPredicateRevision
@@ -241,6 +242,38 @@ def test_auto_commit_policy(db_session: Session) -> None:
     assert result.status == ExecutionPlanStatus.COMMITTED
 
 
+def test_auto_commit_writes_success_operation_log(db_session: Session) -> None:
+    _ensure_writer(db_session)
+    service = MutationPlanService(db_session)
+    request_id = uuid.uuid4()
+    idem = str(uuid.uuid4())
+    result = service.prepare_constructed(
+        PrepareConstructedRequest(
+            actor_key="writer",
+            request_id=request_id,
+            idempotency_key=idem,
+            commit_policy=CommitPolicy.AUTO,
+            entities=[
+                PlanEntityIntent(
+                    client_item_id="e1",
+                    canonical_name=f"Audit Doc {uuid.uuid4().hex[:8]}",
+                    class_key="Document",
+                )
+            ],
+        )
+    )
+    assert result.status == ExecutionPlanStatus.COMMITTED
+    op = db_session.scalar(
+        select(OperationLog).where(
+            OperationLog.operation_name == "execution_plan_auto_commit",
+            OperationLog.request_id == request_id,
+        )
+    )
+    assert op is not None
+    assert op.status == OperationStatus.SUCCESS.value
+    assert op.idempotency_key == idem
+
+
 def test_async_execution_mode_rejected_when_worker_disabled(db_session: Session) -> None:
     from semantic_memory.config import Settings
 
@@ -301,11 +334,13 @@ def test_mid_commit_failure_rolls_back_canonical_writes(db_session: Session) -> 
         )
     )
     service._commit.fail_after_ops = 1
+    commit_request_id = uuid.uuid4()
+    commit_idem = str(uuid.uuid4())
     failed = service.commit(
         CommitPlanRequest(
             actor_key="writer",
-            request_id=uuid.uuid4(),
-            idempotency_key=str(uuid.uuid4()),
+            request_id=commit_request_id,
+            idempotency_key=commit_idem,
             plan_id=prepared.plan_id,
         )
     )
@@ -313,6 +348,17 @@ def test_mid_commit_failure_rolls_back_canonical_writes(db_session: Session) -> 
     assert failed.error_code == "COMMIT_FAILED"
     assert db_session.get(Entity, planned_entity_id) is None
     assert db_session.get(Statement, planned_statement_id) is None
+    # Failed apply must never leave a SUCCESS audit row for this commit.
+    op = db_session.scalar(
+        select(OperationLog).where(
+            OperationLog.operation_name == "execution_plan_commit",
+            OperationLog.request_id == commit_request_id,
+        )
+    )
+    assert op is not None
+    assert op.status == OperationStatus.REJECTED.value
+    assert op.error_code == "COMMIT_FAILED"
+    assert op.idempotency_key == commit_idem
 
 
 def test_negative_dependency_makes_commit_stale(db_session: Session) -> None:
@@ -672,3 +718,391 @@ def test_concurrent_commits_same_plan_one_mutation(engine) -> None:
         assert count == 1
     finally:
         session.close()
+
+
+def test_prepare_blocks_domain_violation(db_session: Session) -> None:
+    """Option B Phase 1: prepare/commit must enforce domain like MutationRunner."""
+    _ensure_writer(db_session)
+    person = MutationPlanService(db_session).prepare_constructed(
+        PrepareConstructedRequest(
+            actor_key="writer",
+            request_id=uuid.uuid4(),
+            idempotency_key=str(uuid.uuid4()),
+            commit_policy=CommitPolicy.AUTO,
+            entities=[
+                PlanEntityIntent(
+                    client_item_id="p",
+                    canonical_name=f"Domain Person {uuid.uuid4().hex[:8]}",
+                    class_key="Person",
+                )
+            ],
+        )
+    )
+    assert person.status == ExecutionPlanStatus.COMMITTED
+    person_id = person.client_id_map["p"]
+    from datetime import UTC, datetime
+
+    blocked = MutationPlanService(db_session).prepare_constructed(
+        PrepareConstructedRequest(
+            actor_key="writer",
+            request_id=uuid.uuid4(),
+            idempotency_key=str(uuid.uuid4()),
+            entities=[],
+            statements=[
+                PlanStatementIntent(
+                    client_item_id="bad",
+                    subject_entity_id=person_id,
+                    predicate_key="occurredAt",
+                    object_datetime=datetime.now(UTC),
+                )
+            ],
+        )
+    )
+    assert blocked.status == ExecutionPlanStatus.BLOCKED
+    assert any(b.error_code == "DOMAIN_VIOLATION" for b in blocked.blockers)
+
+
+def test_concurrent_supersede_same_statement_one_committed_one_stale(engine) -> None:
+    """Only one concurrent supersede of the same asserted statement may succeed."""
+    SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
+    setup = SessionLocal()
+    try:
+        _ensure_writer(setup)
+        svc = MutationPlanService(setup)
+        first = svc.prepare_constructed(
+            PrepareConstructedRequest(
+                actor_key="writer",
+                request_id=uuid.uuid4(),
+                idempotency_key=str(uuid.uuid4()),
+                commit_policy=CommitPolicy.AUTO,
+                entities=[
+                    PlanEntityIntent(
+                        client_item_id="e",
+                        canonical_name=f"Race Doc {uuid.uuid4().hex[:8]}",
+                        class_key="Document",
+                    )
+                ],
+                statements=[
+                    PlanStatementIntent(
+                        client_item_id="s1",
+                        subject_client_item_id="e",
+                        predicate_key="description",
+                        object_string="race-original",
+                    )
+                ],
+            )
+        )
+        setup.commit()
+        assert first.status == ExecutionPlanStatus.COMMITTED
+        prev_id = first.client_id_map["s1"]
+    finally:
+        setup.close()
+
+    from semantic_memory.schemas.execution_plans import PlanSupersedeIntent
+
+    statuses: list[str] = []
+    lock = threading.Lock()
+
+    def _supersede_once(label: str) -> None:
+        session = SessionLocal()
+        try:
+            result = MutationPlanService(session).prepare_constructed(
+                PrepareConstructedRequest(
+                    actor_key="writer",
+                    request_id=uuid.uuid4(),
+                    idempotency_key=str(uuid.uuid4()),
+                    commit_policy=CommitPolicy.AUTO,
+                    supersedes=[
+                        PlanSupersedeIntent(
+                            client_item_id=f"corr-{label}",
+                            previous_statement_id=prev_id,
+                            object_string=f"race-{label}",
+                        )
+                    ],
+                )
+            )
+            session.commit()
+            with lock:
+                statuses.append(result.status.value)
+        finally:
+            session.close()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(_supersede_once, "a"), pool.submit(_supersede_once, "b")]
+        for future in as_completed(futures):
+            future.result()
+
+    assert ExecutionPlanStatus.COMMITTED.value in statuses
+    assert statuses.count(ExecutionPlanStatus.COMMITTED.value) == 1
+    assert set(statuses) <= {
+        ExecutionPlanStatus.COMMITTED.value,
+        ExecutionPlanStatus.STALE.value,
+        ExecutionPlanStatus.BLOCKED.value,
+    }
+    # Loser may be STALE (lost lock under commit) or BLOCKED (prepare saw superseded).
+    assert len(statuses) == 2
+
+
+def test_retract_idempotent_preserves_history(db_session: Session) -> None:
+    _ensure_writer(db_session)
+    svc = MutationPlanService(db_session)
+    created = svc.prepare_constructed(
+        PrepareConstructedRequest(
+            actor_key="writer",
+            request_id=uuid.uuid4(),
+            idempotency_key=str(uuid.uuid4()),
+            commit_policy=CommitPolicy.AUTO,
+            entities=[
+                PlanEntityIntent(
+                    client_item_id="e",
+                    canonical_name=f"Retract Doc {uuid.uuid4().hex[:8]}",
+                    class_key="Document",
+                )
+            ],
+            statements=[
+                PlanStatementIntent(
+                    client_item_id="s1",
+                    subject_client_item_id="e",
+                    predicate_key="description",
+                    object_string="to-retract",
+                )
+            ],
+        )
+    )
+    stmt_id = created.client_id_map["s1"]
+    from semantic_memory.schemas.execution_plans import PlanRetractIntent
+
+    first = svc.prepare_constructed(
+        PrepareConstructedRequest(
+            actor_key="writer",
+            request_id=uuid.uuid4(),
+            idempotency_key=str(uuid.uuid4()),
+            commit_policy=CommitPolicy.AUTO,
+            retracts=[
+                PlanRetractIntent(
+                    client_item_id="r1",
+                    statement_id=stmt_id,
+                    reason="cleanup",
+                )
+            ],
+        )
+    )
+    assert first.status == ExecutionPlanStatus.COMMITTED
+    row = db_session.get(Statement, stmt_id)
+    assert row is not None
+    assert row.status == "retracted"
+    assert (row.metadata_json or {}).get("retract_reason") == "cleanup"
+
+    second = svc.prepare_constructed(
+        PrepareConstructedRequest(
+            actor_key="writer",
+            request_id=uuid.uuid4(),
+            idempotency_key=str(uuid.uuid4()),
+            commit_policy=CommitPolicy.AUTO,
+            retracts=[
+                PlanRetractIntent(
+                    client_item_id="r2",
+                    statement_id=stmt_id,
+                    reason="again",
+                )
+            ],
+        )
+    )
+    assert second.status == ExecutionPlanStatus.COMMITTED
+    db_session.refresh(row)
+    assert row.status == "retracted"
+    # History preserved: first reason kept (idempotent no-op does not rewrite).
+    assert (row.metadata_json or {}).get("retract_reason") == "cleanup"
+
+
+def test_governed_supersede_allows_cardinality_one_replacement(db_session: Session) -> None:
+    """Final-state cardinality: supersede+replacement in one plan must succeed."""
+    _ensure_writer(db_session)
+    svc = MutationPlanService(db_session)
+    first = svc.prepare_constructed(
+        PrepareConstructedRequest(
+            actor_key="writer",
+            request_id=uuid.uuid4(),
+            idempotency_key=str(uuid.uuid4()),
+            commit_policy=CommitPolicy.AUTO,
+            entities=[
+                PlanEntityIntent(
+                    client_item_id="e",
+                    canonical_name=f"Corr Doc {uuid.uuid4().hex[:8]}",
+                    class_key="Document",
+                )
+            ],
+            statements=[
+                PlanStatementIntent(
+                    client_item_id="s1",
+                    subject_client_item_id="e",
+                    predicate_key="description",
+                    object_string="original",
+                )
+            ],
+        )
+    )
+    assert first.status == ExecutionPlanStatus.COMMITTED
+    prev_id = first.client_id_map["s1"]
+    from semantic_memory.schemas.execution_plans import PlanSupersedeIntent
+
+    corrected = svc.prepare_constructed(
+        PrepareConstructedRequest(
+            actor_key="writer",
+            request_id=uuid.uuid4(),
+            idempotency_key=str(uuid.uuid4()),
+            commit_policy=CommitPolicy.AUTO,
+            supersedes=[
+                PlanSupersedeIntent(
+                    client_item_id="s2",
+                    previous_statement_id=prev_id,
+                    object_string="corrected",
+                )
+            ],
+        )
+    )
+    assert corrected.status == ExecutionPlanStatus.COMMITTED
+    new_id = corrected.client_id_map["s2"]
+    assert new_id != prev_id
+    prev = db_session.get(Statement, prev_id)
+    assert prev is not None
+    assert prev.status == "superseded"
+    assert prev.superseded_by_statement_id == new_id
+    replacement = db_session.get(Statement, new_id)
+    assert replacement is not None
+    assert replacement.status == "asserted"
+    assert replacement.object_string == "corrected"
+
+
+def test_prepare_blocks_cardinality_one_conflict(db_session: Session) -> None:
+    """Option B: invalid canonical cardinality-ONE assertions block before READY."""
+    _ensure_writer(db_session)
+    svc = MutationPlanService(db_session)
+    first = svc.prepare_constructed(
+        PrepareConstructedRequest(
+            actor_key="writer",
+            request_id=uuid.uuid4(),
+            idempotency_key=str(uuid.uuid4()),
+            commit_policy=CommitPolicy.AUTO,
+            entities=[
+                PlanEntityIntent(
+                    client_item_id="e",
+                    canonical_name=f"Card Doc {uuid.uuid4().hex[:8]}",
+                    class_key="Document",
+                )
+            ],
+            statements=[
+                PlanStatementIntent(
+                    client_item_id="s1",
+                    subject_client_item_id="e",
+                    predicate_key="description",
+                    object_string="first value",
+                )
+            ],
+        )
+    )
+    assert first.status == ExecutionPlanStatus.COMMITTED
+    entity_id = first.client_id_map["e"]
+    second = svc.prepare_constructed(
+        PrepareConstructedRequest(
+            actor_key="writer",
+            request_id=uuid.uuid4(),
+            idempotency_key=str(uuid.uuid4()),
+            commit_policy=CommitPolicy.AUTO,
+            statements=[
+                PlanStatementIntent(
+                    client_item_id="s2",
+                    subject_entity_id=entity_id,
+                    predicate_key="description",
+                    object_string="second value",
+                )
+            ],
+        )
+    )
+    assert second.status == ExecutionPlanStatus.BLOCKED
+    assert any(b.error_code == "CARDINALITY_VIOLATION" for b in second.blockers)
+    # No silent second assert, no conflict-row dual-write.
+    from semantic_memory.models.enums import ConflictStatus
+    from semantic_memory.services.conflicts import ConflictService
+
+    conflicts = ConflictService(db_session).find_conflicts(
+        entity_id=entity_id, status=ConflictStatus.OPEN
+    )
+    assert not conflicts.conflicts
+
+
+def test_governed_ontology_apply_via_prepare_commit(db_session: Session) -> None:
+    """Ontology apply uses prepare/commit with ONTOLOGY_APPLY; commit is decision-free."""
+    from semantic_memory.models import ActorStatus, ProposalStatus
+    from semantic_memory.models.capabilities import Capability
+    from semantic_memory.repositories.actors import ActorRepository
+    from semantic_memory.schemas.execution_plans import PlanOntologyApplyIntent
+    from semantic_memory.schemas.proposals import ProposeClassRequest
+    from semantic_memory.services.ontology import OntologyService
+    from semantic_memory.services.proposals import ProposalService
+
+    ActorService(db_session).ensure(
+        ActorEnsureRequest(key="proposer", actor_type=ActorType.AGENT)
+    )
+    ActorRepository(db_session).create(
+        key="ontology-applier",
+        actor_type=ActorType.SERVICE,
+        status=ActorStatus.ACTIVE,
+        capabilities=[
+            Capability.ONTOLOGY_READ.value,
+            Capability.ONTOLOGY_PROPOSE.value,
+            Capability.ONTOLOGY_APPLY.value,
+        ],
+    )
+    proposals = ProposalService(db_session)
+    class_key = f"CanaryLab{uuid.uuid4().hex[:6]}"
+    proposed = proposals.propose_class(
+        ProposeClassRequest(
+            actor_key="proposer",
+            request_id=uuid.uuid4(),
+            idempotency_key=str(uuid.uuid4()),
+            key=class_key,
+            label="Canary Lab",
+            parent_keys=["Organization"],
+        )
+    )
+    assert proposed.proposal.status == ProposalStatus.IN_REVIEW
+
+    view = MutationPlanService(db_session).prepare_constructed(
+        PrepareConstructedRequest(
+            actor_key="ontology-applier",
+            request_id=uuid.uuid4(),
+            idempotency_key=str(uuid.uuid4()),
+            commit_policy=CommitPolicy.AUTO,
+            ontology_applies=[
+                PlanOntologyApplyIntent(
+                    client_item_id="oa1",
+                    proposal_id=proposed.proposal.id,
+                )
+            ],
+        )
+    )
+    assert view.status == ExecutionPlanStatus.COMMITTED
+    assert any(op.op_type.value == "apply_ontology_proposal" for op in view.ops)
+    created = OntologyService(db_session).get_class(class_key=class_key)
+    assert created.label == "Canary Lab"
+
+    # Idempotent re-apply via prepare/commit preserves ACCEPTED.
+    again = MutationPlanService(db_session).prepare_constructed(
+        PrepareConstructedRequest(
+            actor_key="ontology-applier",
+            request_id=uuid.uuid4(),
+            idempotency_key=str(uuid.uuid4()),
+            commit_policy=CommitPolicy.AUTO,
+            ontology_applies=[
+                PlanOntologyApplyIntent(
+                    client_item_id="oa2",
+                    proposal_id=proposed.proposal.id,
+                )
+            ],
+        )
+    )
+    assert again.status == ExecutionPlanStatus.COMMITTED
+    refreshed = proposals._governance.get_proposal(proposed.proposal.id)
+    assert refreshed is not None
+    assert refreshed.status == ProposalStatus.ACCEPTED.value

@@ -21,6 +21,7 @@ from semantic_memory.models.enums import (
     ExecutionMode,
     ExecutionPlanStatus,
     NotificationKind,
+    PlanOpType,
 )
 from semantic_memory.models.execution_plans import ExecutionPlan
 from semantic_memory.schemas.execution_plans import (
@@ -32,7 +33,7 @@ from semantic_memory.schemas.execution_plans import (
     PrepareConstructedRequest,
 )
 from semantic_memory.services.actors import ActorService
-from semantic_memory.services.mutation_plan.commit import CommitEngine
+from semantic_memory.services.mutation_plan.commit import CommitEngine, PlanCommitAudit
 from semantic_memory.services.mutation_plan.prepare import PrepareEngine
 from semantic_memory.services.notifications import NotificationService
 
@@ -43,12 +44,12 @@ class MutationPlanService:
         self._settings = settings or get_settings()
         self._actors = ActorService(session)
         self._prepare = PrepareEngine(session)
-        self._commit = CommitEngine(session)
+        self._commit = CommitEngine(session, settings=self._settings)
         self._notifications = NotificationService(session)
 
     def prepare_constructed(self, request: PrepareConstructedRequest) -> ExecutionPlanView:
         actor = self._actors.require_active_actor(request.actor_key)
-        self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
+        self._require_prepare_capabilities(actor, request)
 
         if request.execution_mode == ExecutionMode.ASYNC and not self._settings.mutation_worker_enabled:
             raise ValidationFailedError(
@@ -100,7 +101,16 @@ class MutationPlanService:
             plan.status == ExecutionPlanStatus.READY.value
             and request.commit_policy == CommitPolicy.AUTO
         ):
-            plan = self._commit.commit(plan, actor_id=actor.id)
+            plan = self._commit.commit(
+                plan,
+                actor_id=actor.id,
+                audit=PlanCommitAudit(
+                    operation_name="execution_plan_auto_commit",
+                    request_id=request.request_id,
+                    idempotency_key=request.idempotency_key,
+                    trace_id=request.trace_id,
+                ),
+            )
             self._emit_terminal_notification(plan)
         elif plan.status == ExecutionPlanStatus.BLOCKED.value:
             self._notifications.emit_for_plan(
@@ -110,6 +120,65 @@ class MutationPlanService:
                 body=plan.error_message,
             )
         return self._to_view(plan)
+
+    def resume_blocked_clarification(
+        self,
+        *,
+        actor_key: str,
+        blocked_plan_id: uuid.UUID,
+        request_id: uuid.UUID,
+        idempotency_key: str,
+        statement_client_item_id: str,
+        subject_entity_id: uuid.UUID | None = None,
+        object_entity_id: uuid.UUID | None = None,
+        commit_policy: CommitPolicy = CommitPolicy.EXPLICIT,
+    ) -> ExecutionPlanView:
+        """Resume identity clarification as a **new** prepare. Never mutates READY/BLOCKED plans."""
+        actor = self._actors.require_active_actor(actor_key)
+        plan = self._session.get(ExecutionPlan, blocked_plan_id)
+        if plan is None:
+            raise ValidationFailedError(
+                "Unknown execution plan",
+                details={"plan_id": str(blocked_plan_id)},
+            )
+        if plan.actor_id != actor.id:
+            raise ValidationFailedError(
+                "Plan actor mismatch",
+                details={"plan_id": str(blocked_plan_id)},
+            )
+        if plan.status != ExecutionPlanStatus.BLOCKED.value:
+            raise ValidationFailedError(
+                "Clarification resume requires a BLOCKED plan; READY plans are immutable",
+                details={"plan_id": str(blocked_plan_id), "status": plan.status},
+            )
+        stored = dict(plan.intent_json or {})
+        statements = list(stored.get("statements") or [])
+        updated = False
+        for item in statements:
+            if str(item.get("client_item_id")) != statement_client_item_id:
+                continue
+            if subject_entity_id is not None:
+                item["subject"] = None
+                item["subject_client_item_id"] = None
+                item["subject_entity_id"] = str(subject_entity_id)
+            if object_entity_id is not None:
+                item["object"] = None
+                item["object_client_item_id"] = None
+                item["object_entity_id"] = str(object_entity_id)
+            updated = True
+            break
+        if not updated:
+            raise ValidationFailedError(
+                "Unknown statement client_item_id on blocked plan",
+                details={"statement_client_item_id": statement_client_item_id},
+            )
+        stored["statements"] = statements
+        stored["actor_key"] = actor_key
+        stored["request_id"] = str(request_id)
+        stored["idempotency_key"] = idempotency_key
+        stored["commit_policy"] = commit_policy.value
+        request = PrepareConstructedRequest.model_validate(stored)
+        return self.prepare_constructed(request)
 
     def submit_prepared(
         self,
@@ -131,8 +200,13 @@ class MutationPlanService:
             dedupe_assumptions,
         )
 
+        from semantic_memory.services.mutation_plan.authorization import (
+            freeze_authorization_assumptions,
+            require_plan_authorization,
+        )
+
         actor = self._actors.require_active_actor(actor_key)
-        self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
+        require_plan_authorization(self._session, actor=actor, ops=ops)
         _ = trace_id
         _ = durable
 
@@ -156,7 +230,12 @@ class MutationPlanService:
                 )
             return self._to_view(existing)
 
-        assumptions = dedupe_assumptions(assumptions)
+        assumptions = dedupe_assumptions(
+            list(assumptions)
+            + freeze_authorization_assumptions(
+                self._session, actor_id=actor.id, ops=ops
+            )
+        )
         plan = ExecutionPlan(
             actor_id=actor.id,
             recipient_actor_id=actor.id,
@@ -175,7 +254,15 @@ class MutationPlanService:
         self._session.add(plan)
         self._session.flush()
         if commit_policy == CommitPolicy.AUTO:
-            plan = self._commit.commit(plan, actor_id=actor.id)
+            plan = self._commit.commit(
+                plan,
+                actor_id=actor.id,
+                audit=PlanCommitAudit(
+                    operation_name="execution_plan_auto_commit",
+                    request_id=request_id,
+                    idempotency_key=idempotency_key,
+                ),
+            )
             self._emit_terminal_notification(plan)
         return self._to_view(plan)
 
@@ -193,7 +280,13 @@ class MutationPlanService:
                 details={"plan_id": str(request.plan_id)},
             )
         try:
-            self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
+            from semantic_memory.services.mutation_plan.authorization import (
+                require_plan_authorization,
+            )
+
+            require_plan_authorization(
+                self._session, actor=actor, ops=list(plan.ops_json or [])
+            )
         except UnauthorizedOperationError as exc:
             if plan.status == ExecutionPlanStatus.READY.value:
                 plan.status = ExecutionPlanStatus.FAILED.value
@@ -209,7 +302,16 @@ class MutationPlanService:
                 self._session.flush()
                 return self._to_view(plan)
             raise
-        plan = self._commit.commit(plan, actor_id=actor.id)
+        plan = self._commit.commit(
+            plan,
+            actor_id=actor.id,
+            audit=PlanCommitAudit(
+                operation_name="execution_plan_commit",
+                request_id=request.request_id,
+                idempotency_key=request.idempotency_key,
+                trace_id=request.trace_id,
+            ),
+        )
         self._emit_terminal_notification(plan)
         return self._to_view(plan)
 
@@ -294,6 +396,16 @@ class MutationPlanService:
         for key in (
             "entities",
             "statements",
+            "supersedes",
+            "retracts",
+            "ontology_applies",
+            "sources",
+            "source_contents",
+            "evidence",
+            "merges",
+            "aliases",
+            "supersession_repairs",
+            "time_events",
             "execution_mode",
             "commit_policy",
             "durable",
@@ -304,6 +416,58 @@ class MutationPlanService:
             ):
                 return False
         return True
+
+    def _require_prepare_capabilities(
+        self, actor: object, request: PrepareConstructedRequest
+    ) -> None:
+        has_knowledge = bool(
+            request.entities
+            or request.statements
+            or request.supersedes
+            or request.retracts
+            or request.sources
+            or request.source_contents
+            or request.evidence
+            or request.merges
+            or request.aliases
+            or request.supersession_repairs
+            or request.time_events
+        )
+        has_ontology = bool(request.ontology_applies)
+        if has_knowledge:
+            self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
+        if has_ontology:
+            self._actors.require_capability(actor, Capability.ONTOLOGY_APPLY)
+        if not has_knowledge and not has_ontology:
+            self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
+
+    def _require_commit_capabilities(self, actor: object, plan: ExecutionPlan) -> None:
+        op_types = {
+            str(raw.get("op_type"))
+            for raw in (plan.ops_json or [])
+            if isinstance(raw, dict)
+        }
+        knowledge_ops = {
+            PlanOpType.CREATE_ENTITY.value,
+            PlanOpType.ASSERT_STATEMENT.value,
+            PlanOpType.SUPERSEDE_STATEMENT.value,
+            PlanOpType.RETRACT_STATEMENT.value,
+            PlanOpType.UPSERT_TIME_EVENT.value,
+            PlanOpType.DELETE_TIME_EVENT.value,
+            PlanOpType.LEARNING_APPLY.value,
+            PlanOpType.ENSURE_SOURCE.value,
+            PlanOpType.INGEST_SOURCE_CONTENT.value,
+            PlanOpType.ADD_EVIDENCE.value,
+            PlanOpType.MERGE_ENTITY.value,
+            PlanOpType.ADD_ENTITY_ALIAS.value,
+            PlanOpType.REPAIR_SUPERSESSION_INTEGRITY.value,
+        }
+        if op_types & knowledge_ops:
+            self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
+        if PlanOpType.APPLY_ONTOLOGY_PROPOSAL.value in op_types:
+            self._actors.require_capability(actor, Capability.ONTOLOGY_APPLY)
+        if not op_types:
+            self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
 
     def _to_view(self, plan: ExecutionPlan) -> ExecutionPlanView:
         client_id_map = {
@@ -325,4 +489,59 @@ class MutationPlanService:
             error_code=plan.error_code,
             error_message=plan.error_message,
             committed_at=plan.committed_at,
+            preview=self._preview(plan),
         )
+
+    def _preview(self, plan: ExecutionPlan) -> dict:
+        ops = list(plan.ops_json or [])
+        required: list[str] = []
+        implicit: list[dict] = []
+        anticipated: list[dict] = []
+        from semantic_memory.services.mutation_plan.authorization import (
+            OP_REQUIRED_CAPABILITY,
+        )
+
+        for raw in ops:
+            if not isinstance(raw, dict):
+                continue
+            op_type = str(raw.get("op_type"))
+            cap = OP_REQUIRED_CAPABILITY.get(op_type)
+            if cap is not None and cap.value not in required:
+                required.append(cap.value)
+            payload = dict(raw.get("payload") or {})
+            anticipated.append(
+                {
+                    "op_type": op_type,
+                    "client_item_id": raw.get("client_item_id"),
+                    "payload": payload,
+                }
+            )
+            client_item_id = str(raw.get("client_item_id") or "")
+            if op_type == PlanOpType.CREATE_ENTITY.value and client_item_id.startswith(
+                "nested:"
+            ):
+                implicit.append(
+                    {
+                        "kind": "nested_entity_create",
+                        "client_item_id": client_item_id,
+                        "canonical_name": payload.get("canonical_name"),
+                    }
+                )
+            if op_type == PlanOpType.MERGE_ENTITY.value:
+                implicit.append(
+                    {
+                        "kind": "adr007_statement_rewrite",
+                        "source_entity_id": payload.get("source_entity_id"),
+                        "target_entity_id": payload.get("target_entity_id"),
+                        "statement_rewrites": payload.get("statement_rewrites") or [],
+                        "alias_transfers": payload.get("alias_transfers") or [],
+                    }
+                )
+        return {
+            "status": plan.status,
+            "initiating_actor_id": str(plan.actor_id),
+            "required_capabilities": required,
+            "anticipated_changes": anticipated,
+            "implicit_writes": implicit,
+            "assumption_hash": plan.assumption_hash,
+        }

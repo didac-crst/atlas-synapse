@@ -1,0 +1,190 @@
+{
+  "gate": "M3",
+  "recorded_at": "2026-12-18T22:25:22.641738+00:00",
+  "git_hint": "649e8c903f6a2f21992115c81ed948722ccf811e",
+  "production_baseline": {
+    "backup": "/srv/satellite/backups/atlas-synapse/manual-20261218T192431Z",
+    "alembic": "f8a9b0c1d2e3",
+    "app_image": "satellite-atlas-synapse:local",
+    "app_image_sha256": "sha256:7bfbd794d69abcf1390c11056cd93151fd88374cf00cb3f4836797f2e44c0ce6",
+    "live_prod_alembic_read_only": "f8a9b0c1d2e3",
+    "live_prod_entities": 1334,
+    "live_prod_statements": 6017
+  },
+  "pre_migrate": {
+    "phase": "pre-migrate",
+    "recorded_at": "2026-12-18T22:25:18.313819+00:00",
+    "counts": {
+      "entity": 1334,
+      "statement": 6017,
+      "ontology_class": 33,
+      "ontology_predicate": 54,
+      "source": 19,
+      "statement_evidence": 6,
+      "external_reference": 2,
+      "actor": 5,
+      "operation_log": 1313,
+      "entity_alias": 1376,
+      "source_content_revision": 19,
+      "execution_plan": -1,
+      "notification": -1,
+      "time_event": -1,
+      "learning_scope": -1,
+      "alembic": "f8a9b0c1d2e3"
+    },
+    "manifest": {
+      "entity_count": 1334,
+      "statement_count": 6017,
+      "external_reference_count": 2,
+      "statement_evidence_count": 6,
+      "ontology_class_count": 33,
+      "ontology_predicate_count": 54,
+      "entity_sha256": "0307dcbb0e35b095ebb12c4c5274f874d3c049072f4af068fa7aa63b0c597fef",
+      "statement_sha256": "891b326ad4628d86f0fcdffbe8d897f855393cd26297a4fa59516476a06fcfbc",
+      "external_reference_sha256": "9473e462466a63b29893a37c3b8ac61e12210e3722fb40ac94753fbcadce0f3e",
+      "statement_evidence_sha256": "02fce0a0cec2178f4482bee525c8dcd880c1dec50d7b0a4eff14b11af6f928e9",
+      "ontology_class_sha256": "291f6b6faae4595feefdfdef4c7a4a6b31f903c331a549b3acac0604ce8ca7aa",
+      "ontology_predicate_sha256": "80a258ea8245a8ee3190d9319ccd194627a33f102d31f7ca3fe6cf500c8c7e92",
+      "sample_entity_ids_head": [
+        "012cbc1f-6a2f-4747-aacf-e2f4b381c0f4",
+        "01691262-12b6-4a9b-b120-f6bea9775c7e",
+        "019b98a8-5f0d-423e-bccc-32b499ce99d2",
+        "01aedb36-f649-4405-a63f-f7b4eabc76fe",
+        "01f56723-8820-486a-938e-6921e734f7b3"
+      ],
+      "sample_entity_ids_tail": [
+        "ff871553-927e-46db-8119-7d92fd8fbd6f",
+        "ff953a55-da40-46fb-bfe1-a59f2b5d69d1",
+        "ffc380f4-dd6f-4e46-9834-e9999c167310",
+        "ffdcd670-e9f2-4c60-8343-bcf6c65dfd21",
+        "fff1ebed-f615-40e2-8772-2e7c05f4244c"
+      ]
+    },
+    "baseline_expected": {
+      "entity": 1334,
+      "statement": 6017,
+      "ontology_class": 33,
+      "ontology_predicate": 54,
+      "source": 19,
+      "statement_evidence": 6,
+      "external_reference": 2,
+      "actor": 5,
+      "operation_log": 1313,
+      "entity_alias": 1376
+    },
+    "baseline_match": true
+  },
+  "checks": {
+    "preexisting_content_hashes": {
+      "status": "PASS",
+      "entity_match": true,
+      "statement_match": true,
+      "external_ref_match": true,
+      "evidence_match": true
+    },
+    "migration_head": {
+      "status": "PASS",
+      "alembic": "l1a2b3c4d5e6"
+    },
+    "learning_ontology_governed": {
+      "status": "PASS",
+      "ontology_class_before": 33,
+      "ontology_class_after": 38,
+      "ontology_predicate_before": 54,
+      "ontology_predicate_after": 58,
+      "entity_sha_unchanged": true,
+      "statement_sha_unchanged": true
+    },
+    "ulkm_prepare_commit_smoke": {
+      "status": "PASS",
+      "plan_status": "committed",
+      "elapsed_s": 0.378
+    },
+    "time_event_smoke": {
+      "status": "PASS",
+      "time_event_id": "6d1de989-abaa-4bc8-b6ac-e607283464ef"
+    },
+    "learning_scope_smoke": {
+      "status": "PASS",
+      "scope_id": "1794c9ae-580a-4331-bbe6-610c7a38f58f"
+    },
+    "pca_catalog_import": {
+      "status": "PASS",
+      "outcome": "imported",
+      "elapsed_s": 8.522,
+      "unique_knowledge_entities": 73,
+      "scope_id": "e5a9026b-d11b-4996-9653-b328d3a39a4c"
+    },
+    "database_rollback_drill": {
+      "status": "PASS",
+      "rollback_db": "atlas_synapse_m3_cutover_clone_rollback",
+      "alembic_restored": "f8a9b0c1d2e3",
+      "entity_hash_match": true,
+      "statement_hash_match": true
+    },
+    "application_rollback_artifact": {
+      "status": "PASS",
+      "path": "/srv/satellite/backups/atlas-synapse/manual-20261218T192431Z/satellite-atlas-synapse-local-20261218T192431Z.tar.gz",
+      "bytes": 88911546,
+      "note": "Rehearsal verifies artifact presence + documented reload procedure; does not restart production containers."
+    }
+  },
+  "production": "NOT_AUTHORIZED",
+  "post_migrate": {
+    "counts": {
+      "entity": 1334,
+      "statement": 6017,
+      "ontology_class": 33,
+      "ontology_predicate": 54,
+      "source": 19,
+      "statement_evidence": 6,
+      "external_reference": 2,
+      "actor": 5,
+      "operation_log": 1313,
+      "entity_alias": 1376,
+      "source_content_revision": 19,
+      "execution_plan": 0,
+      "notification": 0,
+      "time_event": 0,
+      "learning_scope": 0,
+      "alembic": "l1a2b3c4d5e6"
+    },
+    "manifest": {
+      "entity_count": 1334,
+      "statement_count": 6017,
+      "external_reference_count": 2,
+      "statement_evidence_count": 6,
+      "ontology_class_count": 33,
+      "ontology_predicate_count": 54,
+      "entity_sha256": "0307dcbb0e35b095ebb12c4c5274f874d3c049072f4af068fa7aa63b0c597fef",
+      "statement_sha256": "891b326ad4628d86f0fcdffbe8d897f855393cd26297a4fa59516476a06fcfbc",
+      "external_reference_sha256": "9473e462466a63b29893a37c3b8ac61e12210e3722fb40ac94753fbcadce0f3e",
+      "statement_evidence_sha256": "02fce0a0cec2178f4482bee525c8dcd880c1dec50d7b0a4eff14b11af6f928e9",
+      "ontology_class_sha256": "291f6b6faae4595feefdfdef4c7a4a6b31f903c331a549b3acac0604ce8ca7aa",
+      "ontology_predicate_sha256": "80a258ea8245a8ee3190d9319ccd194627a33f102d31f7ca3fe6cf500c8c7e92",
+      "sample_entity_ids_head": [
+        "012cbc1f-6a2f-4747-aacf-e2f4b381c0f4",
+        "01691262-12b6-4a9b-b120-f6bea9775c7e",
+        "019b98a8-5f0d-423e-bccc-32b499ce99d2",
+        "01aedb36-f649-4405-a63f-f7b4eabc76fe",
+        "01f56723-8820-486a-938e-6921e734f7b3"
+      ],
+      "sample_entity_ids_tail": [
+        "ff871553-927e-46db-8119-7d92fd8fbd6f",
+        "ff953a55-da40-46fb-bfe1-a59f2b5d69d1",
+        "ffc380f4-dd6f-4e46-9834-e9999c167310",
+        "ffdcd670-e9f2-4c60-8343-bcf6c65dfd21",
+        "fff1ebed-f615-40e2-8772-2e7c05f4244c"
+      ]
+    }
+  },
+  "post_smoke_manifest": {
+    "entity_count": 1413,
+    "statement_count": 6036,
+    "entity_sha256": "876ed307fb1542ba560cfe93a772eef30911ee547f7900c19c6923696c2b447a",
+    "statement_sha256": "9ee14f2fcb31f3629b4c70165ab3864ba4062bdd2bdfdf7845eaa85f8e635775",
+    "alembic": "l1a2b3c4d5e6"
+  },
+  "gate_result": "PASS",
+  "failures": []
+}

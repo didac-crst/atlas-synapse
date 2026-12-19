@@ -8,7 +8,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import sessionmaker
 
-from semantic_memory.config import get_settings
+from semantic_memory.api.app import create_app
+from semantic_memory.config import Settings, get_settings
 from semantic_memory.mcp.tools import EntityMCPTools
 from semantic_memory.models import ActorType
 from semantic_memory.models.capabilities import DEFAULT_AGENT_CAPABILITIES, Capability
@@ -72,7 +73,14 @@ def test_admin_api_token_defaults_fail_closed() -> None:
         get_settings.cache_clear()
 
 
+def _legacy_http_client(client: TestClient) -> TestClient:
+    app = create_app(Settings(http_write_surface="legacy"))
+    app.dependency_overrides = client.app.dependency_overrides
+    return TestClient(app)
+
+
 def test_http_create_and_get_entity(client: TestClient) -> None:
+    client = _legacy_http_client(client)
     _ensure_writer_http(client)
     payload = {
         "actor_key": "api-writer",
@@ -93,6 +101,7 @@ def test_http_create_and_get_entity(client: TestClient) -> None:
 
 
 def test_http_unknown_class_maps_error(client: TestClient) -> None:
+    client = _legacy_http_client(client)
     _ensure_writer_http(client)
     response = client.post(
         "/v1/entities",
@@ -111,6 +120,7 @@ def test_http_unknown_class_maps_error(client: TestClient) -> None:
 
 
 def test_http_validation_error_maps_envelope(client: TestClient) -> None:
+    client = _legacy_http_client(client)
     _ensure_writer_http(client)
     response = client.post(
         "/v1/entities",

@@ -224,10 +224,8 @@ class WriteClarificationService:
                     request_id=str(request.request_id),
                 )
 
-        statements = StatementService(self._session)
-        result = statements.assert_statement_resumed(
-            request=frozen,
-            actor_id=actor_id,
+        result = self._resume_assert_via_prepare(
+            frozen=frozen,
             force_create_sides=force_create_sides,
         )
 
@@ -266,6 +264,96 @@ class WriteClarificationService:
             resolution=request.resolution,
             assert_result=result,
             request_id=request.request_id,
+        )
+
+    def _resume_assert_via_prepare(
+        self,
+        *,
+        frozen: AssertStatementRequest,
+        force_create_sides: set[str],
+    ) -> AssertStatementResponse:
+        """Knowledge write for clarification resume goes through prepare/commit."""
+        from semantic_memory.models.enums import CommitPolicy, ExecutionPlanStatus
+        from semantic_memory.schemas.execution_plans import (
+            PlanStatementIntent,
+            PrepareConstructedRequest,
+        )
+        from semantic_memory.services.mutation_plan import MutationPlanService
+        from semantic_memory.services.statements import StatementService
+
+        statement = PlanStatementIntent(
+            client_item_id="clarification-resume",
+            predicate_key=frozen.predicate_key,
+            namespace_key=frozen.namespace_key,
+            subject_entity_id=frozen.subject_entity_id,
+            subject=frozen.subject,
+            object_entity_id=frozen.object_entity_id,
+            object=frozen.object,
+            object_string=frozen.object_string,
+            object_number=frozen.object_number,
+            object_boolean=frozen.object_boolean,
+            object_datetime=frozen.object_datetime,
+            object_json=frozen.object_json,
+            confidence=frozen.confidence,
+            metadata=dict(frozen.metadata or {}),
+            observed_at=frozen.observed_at,
+            valid_from=frozen.valid_from,
+            valid_to=frozen.valid_to,
+            force_create_subject="subject" in force_create_sides,
+            force_create_object="object" in force_create_sides,
+        )
+        view = MutationPlanService(self._session).prepare_constructed(
+            PrepareConstructedRequest(
+                actor_key=frozen.actor_key,
+                request_id=frozen.request_id,
+                idempotency_key=frozen.idempotency_key,
+                statements=[statement],
+                commit_policy=(
+                    CommitPolicy.EXPLICIT if frozen.dry_run else CommitPolicy.AUTO
+                ),
+            )
+        )
+        if view.status == ExecutionPlanStatus.COMMITTED or (
+            frozen.dry_run and view.status == ExecutionPlanStatus.READY
+        ):
+            statement_id = view.client_id_map.get("clarification-resume")
+            statement_ref = None
+            if statement_id is not None and not frozen.dry_run:
+                statement_ref = StatementService(self._session).get(statement_id)
+            from semantic_memory.schemas.dry_run import OperationMode
+
+            return AssertStatementResponse(
+                outcome=AssertionOutcome.CREATE,
+                statement=statement_ref,
+                request_id=frozen.request_id,
+                dry_run=frozen.dry_run,
+                operation_mode=(
+                    OperationMode.DRY_RUN if frozen.dry_run else OperationMode.EXECUTE
+                ),
+                would_persist=True if frozen.dry_run else None,
+            )
+        if any(b.error_code == "AMBIGUOUS_ENTITY" for b in view.blockers):
+            from semantic_memory.schemas.dry_run import OperationMode
+
+            return AssertStatementResponse(
+                outcome=AssertionOutcome.CLARIFY,
+                request_id=frozen.request_id,
+                dry_run=frozen.dry_run,
+                operation_mode=(
+                    OperationMode.DRY_RUN if frozen.dry_run else OperationMode.EXECUTE
+                ),
+            )
+        message = view.error_message or (
+            view.blockers[0].message if view.blockers else "Clarification resume failed"
+        )
+        raise ValidationFailedError(
+            message,
+            details={
+                "plan_id": str(view.plan_id),
+                "status": view.status.value,
+                "blockers": [b.model_dump(mode="json") for b in view.blockers],
+            },
+            request_id=str(frozen.request_id),
         )
 
     def _staleness_for_chosen(

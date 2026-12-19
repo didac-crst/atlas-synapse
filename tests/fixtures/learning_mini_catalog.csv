@@ -1,0 +1,7 @@
+chapter,slide,slide_title,source_prompt,rewritten_question,good_answer
+Cloud Foundations,1,Cloud economics,Elasticity,What does elasticity mean for cloud capacity?,Scale with demand
+Cloud Foundations,2,Cloud economics,Agility,Why does agility matter in cloud adoption?,Faster provisioning
+Cloud Foundations,3,Availability patterns,Availability,How can this application tolerate a regional failure?,Multi-region design
+GKE,10,Kubernetes Concepts,Kubernetes,Explain the difference between Pods and Nodes,Pods run on Nodes
+GKE,11,Cloud Run services,Google Cloud Run,When should you choose Cloud Run over GKE?,Stateless containers
+GKE,12,Kubernetes Concepts,Pods run workloads on Nodes across a cluster during peak,Which object schedules Pods onto Nodes?,kube-scheduler

@@ -20,6 +20,7 @@ def run_migrate() -> None:
     from semantic_memory.config import get_settings
 
     cfg = get_settings()
+    cfg.validate_runtime_guards()
     alembic_cfg = Config("alembic.ini")
     alembic_cfg.set_main_option("sqlalchemy.url", cfg.sqlalchemy_database_uri)
     command.upgrade(alembic_cfg, "head")
@@ -49,6 +50,7 @@ def run_mutation_worker() -> None:
     parser.add_argument("--worker-id", default=None)
     args, _unknown = parser.parse_known_args()
     cfg = get_settings()
+    cfg.validate_runtime_guards()
     configure_logging(cfg.log_level)
     logging.getLogger(__name__).info("starting mutation worker")
     try:

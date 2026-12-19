@@ -403,9 +403,18 @@ class CommitPolicy(StrEnum):
 class PlanOpType(StrEnum):
     CREATE_ENTITY = "create_entity"
     ASSERT_STATEMENT = "assert_statement"
+    SUPERSEDE_STATEMENT = "supersede_statement"
+    RETRACT_STATEMENT = "retract_statement"
     UPSERT_TIME_EVENT = "upsert_time_event"
     DELETE_TIME_EVENT = "delete_time_event"
     LEARNING_APPLY = "learning_apply"
+    APPLY_ONTOLOGY_PROPOSAL = "apply_ontology_proposal"
+    ENSURE_SOURCE = "ensure_source"
+    INGEST_SOURCE_CONTENT = "ingest_source_content"
+    ADD_EVIDENCE = "add_evidence"
+    MERGE_ENTITY = "merge_entity"
+    ADD_ENTITY_ALIAS = "add_entity_alias"
+    REPAIR_SUPERSESSION_INTEGRITY = "repair_supersession_integrity"
 
 
 class AssumptionKind(StrEnum):
@@ -414,11 +423,20 @@ class AssumptionKind(StrEnum):
     ENTITY_ABSENT_EXTERNAL_REF = "entity_absent_external_ref"
     ONTOLOGY_CLASS = "ontology_class"
     ONTOLOGY_PREDICATE = "ontology_predicate"
+    ONTOLOGY_PROPOSAL_APPLYABLE = "ontology_proposal_applyable"
+    SOURCE_AUTHORITY_UNCHANGED = "source_authority_unchanged"
+    SOURCE_PERMISSION_UNCHANGED = "source_permission_unchanged"
+    STATEMENT_ASSERTED = "statement_asserted"
     TIME_EVENT_EXISTS = "time_event_exists"
     TIME_EVENT_UNCHANGED = "time_event_unchanged"
     LEARNING_SCOPE_UNCHANGED = "learning_scope_unchanged"
     LEARNING_ITEM_UNCHANGED = "learning_item_unchanged"
     LEARNING_RESULT_UNSUPERSEDED = "learning_result_unsuperseded"
+    MEMORY_QUALITY_ISSUE_OPEN = "memory_quality_issue_open"
+    STATEMENT_SUPERSESSION_UNCHANGED = "statement_supersession_unchanged"
+    ACTOR_CAPABILITY = "actor_capability"
+    LEARNER_ACCESS = "learner_access"
+    MERGE_STATEMENT_SET = "merge_statement_set"
 
 
 class TimeEventPrecision(StrEnum):

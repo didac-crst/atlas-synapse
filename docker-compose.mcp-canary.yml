@@ -1,0 +1,122 @@
+# Isolated MCP canary — NEVER points at production atlas_synapse / ChatGPT tunnel.
+#
+# Configurations:
+#   compatibility (profile mcp-canary): agent surface, old+new tools
+#   clean-break   (profile mcp-cleanbreak): option_b surface, no legacy governed writes
+#
+# Usage: ./scripts/m_phase3_canary.sh
+#
+# Production atlas-synapse-api / atlas-synapse-mcp / ChatGPT tunnel remain untouched.
+
+name: atlas-synapse-mcp-canary
+
+x-canary-common: &canary-common
+  build: .
+  image: satellite-atlas-synapse:canary
+  networks:
+    - atlas-local
+  restart: "no"
+
+x-compat-env: &compat-env
+  DATABASE_URL: postgresql+psycopg://atlas_p3_canary:p3-canary-local-only@atlas-synapse-postgres-1:5432/atlas_synapse_p3_compat_clone
+  REQUIRE_NON_PRODUCTION_DATABASE: "true"
+  MCP_ACTOR_KEY: canary-assistant
+  MCP_TOOL_SURFACE: agent
+  HTTP_WRITE_SURFACE: legacy
+  MCP_TRANSPORT: stdio
+  APP_ENV: development
+  DEFAULT_ACTOR_CAPABILITIES: '["knowledge.read","knowledge.write","ontology.read","ontology.propose","ontology.apply","feedback.create"]'
+
+x-clean-env: &clean-env
+  DATABASE_URL: postgresql+psycopg://atlas_p3_canary:p3-canary-local-only@atlas-synapse-postgres-1:5432/atlas_synapse_p3_cleanbreak_clone
+  REQUIRE_NON_PRODUCTION_DATABASE: "true"
+  MCP_ACTOR_KEY: canary-option-b
+  MCP_TOOL_SURFACE: option_b
+  HTTP_WRITE_SURFACE: option_b
+  MCP_TRANSPORT: stdio
+  APP_ENV: development
+  DEFAULT_ACTOR_CAPABILITIES: '["knowledge.read","knowledge.write","ontology.read","ontology.propose","ontology.apply","feedback.create"]'
+
+services:
+  migrate-canary:
+    <<: *canary-common
+    container_name: atlas-synapse-migrate-canary
+    environment:
+      <<: *compat-env
+    command: ["migrate"]
+
+  migrate-cleanbreak:
+    <<: *canary-common
+    container_name: atlas-synapse-migrate-cleanbreak
+    environment:
+      <<: *clean-env
+    command: ["migrate"]
+
+  mcp-canary:
+    <<: *canary-common
+    profiles: ["mcp-canary"]
+    container_name: atlas-synapse-mcp-canary
+    environment:
+      <<: *compat-env
+    command: ["mcp"]
+    stdin_open: true
+    tty: false
+
+  mcp-cleanbreak:
+    <<: *canary-common
+    profiles: ["mcp-cleanbreak"]
+    container_name: atlas-synapse-mcp-cleanbreak
+    environment:
+      <<: *clean-env
+    command: ["mcp"]
+    stdin_open: true
+    tty: false
+
+  worker-canary:
+    <<: *canary-common
+    profiles: ["mcp-canary"]
+    container_name: atlas-synapse-worker-canary
+    environment:
+      <<: *compat-env
+    command: ["worker", "--once"]
+
+  worker-cleanbreak:
+    <<: *canary-common
+    profiles: ["mcp-cleanbreak"]
+    container_name: atlas-synapse-worker-cleanbreak
+    environment:
+      <<: *clean-env
+    command: ["worker", "--once"]
+
+  api-canary:
+    <<: *canary-common
+    profiles: ["http-canary"]
+    container_name: atlas-synapse-api-canary
+    environment:
+      <<: *compat-env
+      HTTP_HOST: 0.0.0.0
+      HTTP_PORT: 8000
+      HTTP_API_TOKEN: canary-compat-http-token
+      ADMIN_API_TOKEN: canary-compat-admin-token
+    command: ["api"]
+    ports:
+      - "127.0.0.1:5061:8000"
+
+  api-cleanbreak:
+    <<: *canary-common
+    profiles: ["http-cleanbreak"]
+    container_name: atlas-synapse-api-cleanbreak
+    environment:
+      <<: *clean-env
+      HTTP_HOST: 0.0.0.0
+      HTTP_PORT: 8000
+      HTTP_API_TOKEN: canary-cleanbreak-http-token
+      ADMIN_API_TOKEN: canary-cleanbreak-admin-token
+    command: ["api"]
+    ports:
+      - "127.0.0.1:5062:8000"
+
+networks:
+  atlas-local:
+    name: atlas-synapse_default
+    external: true

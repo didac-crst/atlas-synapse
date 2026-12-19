@@ -102,9 +102,10 @@ class ProvenanceRepository:
         entity_id: uuid.UUID | None = None,
         metadata_json: dict[str, Any] | None = None,
         identity_conflict: bool = False,
+        source_id: uuid.UUID | None = None,
     ) -> Source:
         row = Source(
-            id=uuid.uuid4(),
+            id=source_id or uuid.uuid4(),
             source_system=source_system,
             canonical_source_system=canonical_source_system,
             identity_conflict=identity_conflict,
@@ -127,11 +128,27 @@ class ProvenanceRepository:
         self._session.flush()
         return source
 
-    def merge_source_metadata(self, source: Source, metadata: dict[str, Any]) -> Source:
+    def merge_source_metadata(
+        self,
+        source: Source,
+        metadata: dict[str, Any],
+        *,
+        allow_permission_keys: bool = False,
+    ) -> Source:
+        """Merge source metadata.
+
+        ``authorized_actor_ids`` is stripped unless ``allow_permission_keys`` is set,
+        so ordinary writers cannot self-grant via incidental metadata merges.
+        """
         if not metadata:
             return source
+        incoming = dict(metadata)
+        if not allow_permission_keys:
+            incoming.pop("authorized_actor_ids", None)
+        if not incoming:
+            return source
         merged = dict(source.metadata_json or {})
-        merged.update(metadata)
+        merged.update(incoming)
         source.metadata_json = merged
         self._session.flush()
         return source

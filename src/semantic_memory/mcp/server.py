@@ -15,8 +15,7 @@ from semantic_memory.mcp.schema_utils import mcp_payload_schema
 from semantic_memory.mcp.stdio import StdioMCPServer, ToolSpec
 from semantic_memory.mcp.surfaces import (
     McpToolSurface,
-    McpToolSurfaceMode,
-    surface_visible,
+    tool_visible,
 )
 from semantic_memory.mcp.tools import (
     EntityMCPTools,
@@ -89,7 +88,8 @@ class MCPServerInfo:
     ready: bool = True
     message: str = (
         "Stdio MCP transport; tools/list filtered by MCP_TOOL_SURFACE "
-        "(agent|advanced|admin|all). Visibility is UX only — capabilities still apply."
+        "(agent|advanced|admin|all|option_b). Visibility is UX only — "
+        "capabilities still apply."
     )
     tools: tuple[str, ...] = field(default_factory=tuple)
     tool_surface: str = "agent"
@@ -836,18 +836,37 @@ def build_all_mcp_tools() -> list[ToolSpec]:
 def build_mcp_tools(settings: Settings | None = None) -> list[ToolSpec]:
     """Tools visible under the configured MCP_TOOL_SURFACE."""
     cfg = settings or get_settings()
-    mode = McpToolSurfaceMode(cfg.mcp_tool_surface)
-    return [tool for tool in build_all_mcp_tools() if surface_visible(mode, tool.surface)]
+    return [
+        tool
+        for tool in build_all_mcp_tools()
+        if tool_visible(cfg.mcp_tool_surface, name=tool.name, tool_surface=tool.surface)
+    ]
 
 
 def _agent_instructions(cfg: Settings) -> str:
+    if cfg.mcp_tool_surface == "option_b":
+        return (
+            "AtlasSynapse Option B memory tools (MCP_TOOL_SURFACE=option_b). "
+            f"Actor '{cfg.mcp_actor_key}' is injected — do not supply actor_key. "
+            "Reads: search_memory / get_relevant_context / get_timeline. "
+            "Governed writes: stage_changes → get_changeset → commit_changes. "
+            "Preview a READY plan with get_changeset (preview field). "
+            "On BLOCKED ambiguity, inspect blockers and submit a new stage_changes "
+            "with the chosen entity_id or force_create_subject/object. "
+            "Corrections use supersedes; withdrawals use retracts. "
+            "Provenance: sources / source_contents / evidence on stage_changes. "
+            "Ontology: propose_class or propose_predicate, then stage_changes "
+            "ontology_applies when READY_TO_APPLY. Mutations need request_id + "
+            "idempotency_key. Legacy assert/correct/retract tools are not on this surface."
+        )
     if cfg.mcp_tool_surface == "agent":
         return (
             "AtlasSynapse agent memory tools (MCP_TOOL_SURFACE=agent). "
             f"Actor '{cfg.mcp_actor_key}' is injected — do not supply actor_key. "
-            "Prefer search_memory / get_relevant_context for reads; "
-            "assert_statement / correct_statement / retract_statement for writes "
-            "(return_mode=standard describes the state transition). "
+            "Prefer search_memory / get_relevant_context for reads. "
+            "Compatibility catalog: legacy assert_statement / correct_statement / "
+            "retract_statement remain available; prefer stage_changes → "
+            "get_changeset → commit_changes for governed writes. "
             "Document bodies: ingest_source_content with content_format "
             "html|markdown|text (not PDF/binary); get_source_content / "
             "search_source_content to read/search; pass document_entity_id to "
@@ -871,7 +890,7 @@ def _agent_instructions(cfg: Settings) -> str:
 def build_mcp_server(settings: Settings | None = None) -> StdioMCPServer:
     """Construct the stdio MCP server with thin adapters over domain services."""
     cfg = settings or get_settings()
-    cfg.validate_production_secrets()
+    cfg.validate_runtime_guards()
     configure_engine(cfg)
     return StdioMCPServer(
         name=cfg.app_name,

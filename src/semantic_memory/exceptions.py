@@ -152,6 +152,20 @@ class UnauthorizedOperationError(DomainError):
     error_code = "UNAUTHORIZED_OPERATION"
 
 
+class SourceAuthorityRequiredError(DomainError):
+    """Exclusively source-managed statement cannot use the ordinary mutation path."""
+
+    error_code = "SOURCE_AUTHORITY_REQUIRED"
+
+
+class SourceAuthorityDeniedError(DomainError):
+    error_code = "SOURCE_AUTHORITY_DENIED"
+
+
+class SourcePermissionDeniedError(DomainError):
+    error_code = "SOURCE_PERMISSION_DENIED"
+
+
 class InvalidStateTransitionError(DomainError):
     error_code = "INVALID_STATE_TRANSITION"
 

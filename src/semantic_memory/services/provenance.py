@@ -516,6 +516,31 @@ class ProvenanceService:
         ):
             metadata.setdefault("source_system_raw", source_input.source_system.strip())
 
+        from semantic_memory.services.mutation_plan.source_authority import (
+            sanitize_source_permission_metadata,
+        )
+
+        perm_check = sanitize_source_permission_metadata(
+            self._session,
+            actor_id=actor_id,
+            source=None,
+            metadata=metadata,
+            creating=True,
+        )
+        if not perm_check.ok:
+            from semantic_memory.exceptions import SourcePermissionDeniedError
+
+            err_cls = (
+                SourcePermissionDeniedError
+                if perm_check.error_code == "SOURCE_PERMISSION_DENIED"
+                else ValidationFailedError
+            )
+            raise err_cls(
+                perm_check.message or "Invalid source permission metadata",
+                details=dict(perm_check.details or {}),
+            )
+        metadata = dict((perm_check.details or {}).get("metadata") or metadata)
+
         created = self._provenance.create_source(
             created_by_actor_id=actor_id,
             source_system=identity.canonical_source_system or source_input.source_system,

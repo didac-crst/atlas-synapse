@@ -35,6 +35,7 @@ def runtime_config(settings: Settings | None = None) -> dict[str, Any]:
         "mcp_transport": cfg.mcp_transport,
         "mcp_max_inflight": cfg.mcp_max_inflight,
         "mcp_tool_surface": cfg.mcp_tool_surface,
+        "http_write_surface": cfg.http_write_surface,
         "mcp_tool_count": len(visible),
         "mcp_tools": visible,
         "mcp_tool_count_all": len(REGISTERED_TOOL_NAMES),

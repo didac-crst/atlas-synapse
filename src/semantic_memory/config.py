@@ -172,13 +172,15 @@ class Settings(BaseSettings):
             "Set to 1 to force single-flight dispatch (legacy behavior)."
         ),
     )
-    mcp_tool_surface: Literal["agent", "advanced", "admin", "all"] = Field(
+    mcp_tool_surface: Literal["agent", "advanced", "admin", "all", "option_b"] = Field(
         default="agent",
         alias="MCP_TOOL_SURFACE",
         description=(
-            "Which MCP tools/list catalog to advertise. agent=intent-shaped default for "
-            "ChatGPT; advanced=agent+investigation primitives; admin/all=full registry. "
-            "Visibility is UX only — capability gates still enforce authorization."
+            "Which MCP tools/list catalog to advertise. agent=compatibility default "
+            "(legacy writes + stage/commit); option_b=clean-break prepare/commit "
+            "surface; advanced=agent+investigation primitives; admin/all=full registry. "
+            "Visibility is UX only — capability gates still enforce authorization. "
+            "Production default remains agent until an authorized cutover."
         ),
     )
     mcp_actor_key: str = Field(
@@ -204,6 +206,24 @@ class Settings(BaseSettings):
     http_host: str = Field(default="0.0.0.0", alias="HTTP_HOST")
     http_port: int = Field(default=8000, alias="HTTP_PORT", ge=1, le=65535)
     http_api_token: str = Field(default="", alias="HTTP_API_TOKEN")
+    http_write_surface: Literal["legacy", "option_b"] = Field(
+        default="legacy",
+        alias="HTTP_WRITE_SURFACE",
+        description=(
+            "legacy keeps HTTP governed write routes (production default). "
+            "option_b rejects those routes so governed mutations must use "
+            "POST /v1/execution-plans/prepare and /commit. Learning and TimeEvent "
+            "HTTP writes stay available because they already use prepare/commit."
+        ),
+    )
+    require_non_production_database: bool = Field(
+        default=False,
+        alias="REQUIRE_NON_PRODUCTION_DATABASE",
+        description=(
+            "When true, refuse production knowledge-graph DATABASE_URL targets. "
+            "Used by isolated canary processes."
+        ),
+    )
     admin_api_token: str = Field(default="", alias="ADMIN_API_TOKEN")
     default_actor_capabilities: list[str] = Field(
         default_factory=lambda: [cap.value for cap in DEFAULT_AGENT_CAPABILITIES],
@@ -250,10 +270,20 @@ class Settings(BaseSettings):
         alias="ASSERT_BATCH_VIA_PREPARE_COMMIT",
         description=(
             "When true, constructable assert_batch payloads use the universal "
-            "prepare/commit engine (sync auto-commit). Unsupported shapes fall back "
-            "to the legacy MutationRunner path."
+            "prepare/commit engine (sync auto-commit). Dry-run prepares a READY "
+            "plan and returns the inspectable preview without committing."
         ),
     )
+
+    def validate_runtime_guards(self) -> None:
+        """Apply production secret checks and optional non-production DB refusal."""
+        if self.require_non_production_database:
+            from semantic_memory.db_safety import assert_not_production_database
+
+            assert_not_production_database(
+                self.database_url, context="isolated canary process"
+            )
+        self.validate_production_secrets()
 
     def validate_production_secrets(self) -> None:
         """Fail closed when production is missing required shared secrets."""

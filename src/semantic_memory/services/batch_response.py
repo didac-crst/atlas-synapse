@@ -51,14 +51,52 @@ def _item_statement_id(item: BatchItemResult) -> uuid.UUID | None:
 
 
 def summarize(response: AssertBatchResponse) -> BatchResultSummary:
-    entities_created = sum(1 for i in response.created if i.entity is not None)
-    entities_reused = sum(1 for i in response.reused if i.entity is not None)
-    statements_created = sum(
-        1 for i in response.created if i.statement is not None or i.statement_ref is not None
-    )
-    statements_reused = sum(
-        1 for i in response.reused if i.statement is not None or i.statement_ref is not None
-    )
+    """Summarize batch outcomes.
+
+    Compact / prepare-commit bridge responses often strip success bodies but
+    retain ``entity_ids`` / ``statement_ids``. Prefer those maps when present so
+    MCP/HTTP compact contracts stay accurate.
+    """
+    if response.entity_ids or response.statement_ids:
+        entities_created = sum(
+            1 for m in response.entity_ids if m.outcome == BatchItemOutcome.CREATED
+        )
+        entities_reused = sum(
+            1 for m in response.entity_ids if m.outcome == BatchItemOutcome.REUSED
+        )
+        statements_created = sum(
+            1 for m in response.statement_ids if m.outcome == BatchItemOutcome.CREATED
+        )
+        statements_reused = sum(
+            1 for m in response.statement_ids if m.outcome == BatchItemOutcome.REUSED
+        )
+        item_count = (
+            len(response.entity_ids)
+            + len(response.statement_ids)
+            + len(response.rejected)
+            + len(response.ambiguous)
+            + len(response.ontology_required)
+        )
+    else:
+        entities_created = sum(1 for i in response.created if i.entity is not None)
+        entities_reused = sum(1 for i in response.reused if i.entity is not None)
+        statements_created = sum(
+            1
+            for i in response.created
+            if i.statement is not None or i.statement_ref is not None
+        )
+        statements_reused = sum(
+            1
+            for i in response.reused
+            if i.statement is not None or i.statement_ref is not None
+        )
+        item_count = (
+            len(response.created)
+            + len(response.reused)
+            + len(response.rejected)
+            + len(response.ambiguous)
+            + len(response.ontology_required)
+        )
     return BatchResultSummary(
         entities_created=entities_created,
         entities_reused=entities_reused,
@@ -67,13 +105,7 @@ def summarize(response: AssertBatchResponse) -> BatchResultSummary:
         rejected=len(response.rejected),
         ambiguous=len(response.ambiguous),
         ontology_required=len(response.ontology_required),
-        item_count=(
-            len(response.created)
-            + len(response.reused)
-            + len(response.rejected)
-            + len(response.ambiguous)
-            + len(response.ontology_required)
-        ),
+        item_count=item_count,
     )
 
 

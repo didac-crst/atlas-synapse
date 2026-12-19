@@ -67,6 +67,11 @@ class ConflictService:
         return FindConflictsResponse(conflicts=[self._to_response(row) for row in rows])
 
     def resolve_conflict(self, request: ResolveConflictRequest) -> ConflictMutationResponse:
+        """Status-only review: records resolution metadata. Does not mutate statements.
+
+        Knowledge-changing resolution (assert / correct / retract) must use
+        universal prepare/commit. This path is operational.
+        """
         actor = self._actors.require_active_actor(request.actor_key)
         self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
         return self._mutations.run(
@@ -85,6 +90,7 @@ class ConflictService:
         )
 
     def dismiss_conflict(self, request: DismissConflictRequest) -> ConflictMutationResponse:
+        """Operational dismiss: review status only; statements are unchanged."""
         actor = self._actors.require_active_actor(request.actor_key)
         self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
         return self._mutations.run(

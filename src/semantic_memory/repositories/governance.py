@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, literal, select
 from sqlalchemy.orm import Session
 
 from semantic_memory.models import (
@@ -186,40 +186,51 @@ class GovernanceRepository:
         accepted: OntologyProposal,
         decision_reason: str,
     ) -> list[uuid.UUID]:
-        """Cancel other open proposals for the same key after one is accepted."""
+        """Cancel other open proposals for the same key after one is accepted.
+
+        Must not rely on a bounded list_proposals scan — open proposal volume can
+        exceed any fixed LIMIT and leave siblings incorrectly applyable.
+        """
         payload = accepted.payload if isinstance(accepted.payload, dict) else {}
         key = str(payload.get("key") or payload.get("child_key") or "").strip()
         if not key:
             return []
         ns = str(payload.get("namespace_key") or "core")
-        cancelled: list[uuid.UUID] = []
         open_statuses = (
             ProposalStatus.DRAFT.value,
             ProposalStatus.SUBMITTED.value,
             ProposalStatus.IN_REVIEW.value,
         )
-        for status in open_statuses:
-            rows = self.list_proposals(
-                status=status,
-                proposal_type=accepted.proposal_type,
-                limit=100,
+        # Match key/child_key case-insensitively via JSONB text extraction.
+        key_expr = func.lower(
+            func.coalesce(
+                OntologyProposal.payload["key"].as_string(),
+                OntologyProposal.payload["child_key"].as_string(),
+                literal(""),
             )
-            for row in rows:
-                if row.id == accepted.id:
-                    continue
-                other = row.payload if isinstance(row.payload, dict) else {}
-                other_key = str(other.get("key") or other.get("child_key") or "").casefold()
-                if other_key != key.casefold():
-                    continue
-                other_ns = str(other.get("namespace_key") or "core").casefold()
-                if other_ns != ns.casefold():
-                    continue
-                self.set_proposal_status(
-                    row,
-                    status=ProposalStatus.CANCELLED,
-                    decision_reason=decision_reason,
+        )
+        ns_expr = func.lower(
+            func.coalesce(OntologyProposal.payload["namespace_key"].as_string(), literal("core"))
+        )
+        rows = list(
+            self._session.scalars(
+                select(OntologyProposal).where(
+                    OntologyProposal.id != accepted.id,
+                    OntologyProposal.proposal_type == accepted.proposal_type,
+                    OntologyProposal.status.in_(open_statuses),
+                    key_expr == key.casefold(),
+                    ns_expr == ns.casefold(),
                 )
-                cancelled.append(row.id)
+            ).all()
+        )
+        cancelled: list[uuid.UUID] = []
+        for row in rows:
+            self.set_proposal_status(
+                row,
+                status=ProposalStatus.CANCELLED,
+                decision_reason=decision_reason,
+            )
+            cancelled.append(row.id)
         return cancelled
 
     def create_proposal(

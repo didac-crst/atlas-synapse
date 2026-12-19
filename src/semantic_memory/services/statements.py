@@ -14,6 +14,9 @@ from semantic_memory.exceptions import (
     InvalidLiteralTypeError,
     InvalidStateTransitionError,
     RangeViolationError,
+    SourceAuthorityDeniedError,
+    SourceAuthorityRequiredError,
+    SourcePermissionDeniedError,
     UnknownEntityError,
     UnknownPredicateError,
     UnknownStatementError,
@@ -248,6 +251,11 @@ class StatementService(MutationProjectionMixin):
                 },
                 request_id=str(request.request_id),
             )
+        self._reject_source_managed_ordinary_path(
+            previous,
+            request_id=str(request.request_id),
+            operation="supersede",
+        )
 
         assert_request = self._supersede_to_assert(request=request, previous=previous)
 
@@ -415,6 +423,11 @@ class StatementService(MutationProjectionMixin):
                 },
                 request_id=str(request.request_id),
             )
+        self._reject_source_managed_ordinary_path(
+            statement,
+            request_id=str(request.request_id),
+            operation="retract",
+        )
         if request.reason:
             meta = dict(statement.metadata_json or {})
             meta["retract_reason"] = request.reason
@@ -792,6 +805,45 @@ class StatementService(MutationProjectionMixin):
                 "range_class_ids": [str(item) for item in range_ids],
             },
             request_id=str(request.request_id),
+        )
+
+    def _reject_source_managed_ordinary_path(
+        self,
+        statement: Statement,
+        *,
+        request_id: str,
+        operation: str,
+    ) -> None:
+        """Legacy supersede/retract must not bypass exclusive source ownership."""
+        from semantic_memory.services.mutation_plan.source_authority import (
+            require_source_managed_path,
+        )
+
+        check = require_source_managed_path(statement, source_id=None)
+        if check.ok:
+            return
+        details = dict(check.details or {})
+        details["operation"] = operation
+        if check.error_code == "SOURCE_AUTHORITY_DENIED":
+            raise SourceAuthorityDeniedError(
+                check.message or "Source authority denied",
+                details=details,
+                request_id=request_id,
+            )
+        if check.error_code == "SOURCE_PERMISSION_DENIED":
+            raise SourcePermissionDeniedError(
+                check.message or "Source permission denied",
+                details=details,
+                request_id=request_id,
+            )
+        raise SourceAuthorityRequiredError(
+            check.message
+            or (
+                f"Statement is exclusively source-managed; ordinary {operation} "
+                "is not permitted"
+            ),
+            details=details,
+            request_id=request_id,
         )
 
     def _to_response(self, statement: Statement) -> StatementResponse:

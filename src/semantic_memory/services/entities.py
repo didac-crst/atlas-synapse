@@ -407,22 +407,18 @@ class EntityService:
                 },
                 request_id=str(request.request_id),
             )
-        from semantic_memory.repositories.time_events import TimeEventRepository
-
-        association_count = TimeEventRepository(self._session).count_for_entity(
-            request.source_entity_id
-        )
-        if association_count > 0:
+        blocked = self.unsupported_merge_references(request.source_entity_id)
+        if blocked.get("time_event_association_count"):
             raise ValidationFailedError(
                 "Entity has TimeEvent associations; reassign or remove them "
                 "before merge/delete (RESTRICT)",
                 details={
                     "entity_id": str(request.source_entity_id),
-                    "time_event_association_count": association_count,
+                    "time_event_association_count": blocked["time_event_association_count"],
                 },
                 request_id=str(request.request_id),
             )
-        learning_refs = self._learning_dependency_counts(request.source_entity_id)
+        learning_refs = blocked.get("learning") or {}
         if any(learning_refs.values()):
             raise ValidationFailedError(
                 "Entity has Learning dependencies; resolve LearningItems / "
@@ -430,6 +426,17 @@ class EntityService:
                 details={
                     "entity_id": str(request.source_entity_id),
                     "learning": learning_refs,
+                },
+                request_id=str(request.request_id),
+            )
+        functional = blocked.get("functional") or {}
+        if any(functional.values()):
+            raise ValidationFailedError(
+                "Entity has functional references that merge will not silently "
+                "remap (source links, external refs, assessments, ingestion)",
+                details={
+                    "entity_id": str(request.source_entity_id),
+                    "functional": functional,
                 },
                 request_id=str(request.request_id),
             )
@@ -460,21 +467,169 @@ class EntityService:
                 },
                 request_id=str(request.request_id),
             )
-        # Mark merged first so source aliases no longer block transfer, then
-        # redirect future identity resolution onto the survivor (ADR-007).
-        # Canonical name transfers as authoritative; other aliases keep their
-        # original strength so supporting evidence cannot silently become MATCH.
-        merged = self._entities.mark_merged(source, target_entity_id=target.id)
-        canonical_norm = normalize_text(source.canonical_name)
-        transfers: list[tuple[str, str]] = [
-            (source.canonical_name, AliasIdentityStrength.AUTHORITATIVE.value)
-        ]
-        transfers.extend(
-            (row.alias, row.identity_strength)
-            for row in self._entities.list_alias_entries(source.id)
-            if normalize_text(row.alias) != canonical_norm
+        effects = self.freeze_merge_effects(
+            source_entity_id=source.id, target_entity_id=target.id
         )
-        for alias, strength in transfers:
+        self.apply_frozen_merge(effects)
+        merged = self._entities.get(source.id)
+        assert merged is not None
+        return MergeEntityResponse(
+            source=self._to_entity_response(merged),
+            target=self._to_entity_response(target),
+            request_id=request.request_id,
+        )
+
+    def freeze_merge_effects(
+        self, *, source_entity_id: uuid.UUID, target_entity_id: uuid.UUID
+    ) -> dict[str, object]:
+        """Determine the complete ADR-007 rewrite and alias transfer before READY."""
+        from sqlalchemy import select
+
+        from semantic_memory.models import Statement
+        from semantic_memory.models.enums import StatementStatus
+
+        source = self._entities.get(source_entity_id)
+        if source is None:
+            raise UnknownEntityError(
+                f"Source entity {source_entity_id} was not found",
+                details={"source_entity_id": str(source_entity_id)},
+            )
+        canonical_norm = normalize_text(source.canonical_name)
+        alias_transfers: list[dict[str, str]] = [
+            {
+                "alias": source.canonical_name,
+                "identity_strength": AliasIdentityStrength.AUTHORITATIVE.value,
+            }
+        ]
+        for row in self._entities.list_alias_entries(source.id):
+            if normalize_text(row.alias) == canonical_norm:
+                continue
+            alias_transfers.append(
+                {"alias": row.alias, "identity_strength": row.identity_strength}
+            )
+
+        statement_rewrites: list[dict[str, object]] = []
+        subject_rows = list(
+            self._session.scalars(
+                select(Statement).where(Statement.subject_entity_id == source_entity_id)
+            ).all()
+        )
+        for statement in subject_rows:
+            duplicate = self._session.scalar(
+                select(Statement.id).where(
+                    Statement.id != statement.id,
+                    Statement.subject_entity_id == target_entity_id,
+                    Statement.predicate_id == statement.predicate_id,
+                    Statement.normalized_object == statement.normalized_object,
+                    Statement.valid_from.is_not_distinct_from(statement.valid_from),
+                    Statement.valid_to.is_not_distinct_from(statement.valid_to),
+                    Statement.status == StatementStatus.ASSERTED.value,
+                )
+            )
+            action = (
+                "retract_duplicate"
+                if duplicate is not None
+                and statement.status == StatementStatus.ASSERTED.value
+                else "rewrite_subject"
+            )
+            statement_rewrites.append(
+                {
+                    "statement_id": str(statement.id),
+                    "action": action,
+                    "previous_status": statement.status,
+                    "previous_subject_entity_id": str(statement.subject_entity_id),
+                    "previous_object_entity_id": None
+                    if statement.object_entity_id is None
+                    else str(statement.object_entity_id),
+                    "duplicate_statement_id": None if duplicate is None else str(duplicate),
+                }
+            )
+        object_rows = list(
+            self._session.scalars(
+                select(Statement).where(Statement.object_entity_id == source_entity_id)
+            ).all()
+        )
+        rewritten_ids = {str(item["statement_id"]) for item in statement_rewrites}
+        for statement in object_rows:
+            if str(statement.id) in rewritten_ids:
+                # Self-loop: subject rewrite already covers this row; object still needs rewrite
+                # unless the row will be retracted as a subject duplicate.
+                existing = next(
+                    item
+                    for item in statement_rewrites
+                    if item["statement_id"] == str(statement.id)
+                )
+                if existing["action"] == "retract_duplicate":
+                    continue
+                existing["action"] = "rewrite_subject_and_object"
+                continue
+            duplicate = self._session.scalar(
+                select(Statement.id).where(
+                    Statement.id != statement.id,
+                    Statement.object_entity_id == target_entity_id,
+                    Statement.subject_entity_id == statement.subject_entity_id,
+                    Statement.predicate_id == statement.predicate_id,
+                    Statement.valid_from.is_not_distinct_from(statement.valid_from),
+                    Statement.valid_to.is_not_distinct_from(statement.valid_to),
+                    Statement.status == StatementStatus.ASSERTED.value,
+                )
+            )
+            action = (
+                "retract_duplicate"
+                if duplicate is not None
+                and statement.status == StatementStatus.ASSERTED.value
+                else "rewrite_object"
+            )
+            statement_rewrites.append(
+                {
+                    "statement_id": str(statement.id),
+                    "action": action,
+                    "previous_status": statement.status,
+                    "previous_subject_entity_id": str(statement.subject_entity_id),
+                    "previous_object_entity_id": str(source_entity_id),
+                    "duplicate_statement_id": None if duplicate is None else str(duplicate),
+                }
+            )
+        return {
+            "source_entity_id": str(source_entity_id),
+            "target_entity_id": str(target_entity_id),
+            "alias_transfers": alias_transfers,
+            "statement_rewrites": statement_rewrites,
+        }
+
+    def apply_frozen_merge(self, payload: dict[str, object]) -> uuid.UUID:
+        """Apply a frozen ADR-007 merge. Does not discover additional rewrites."""
+        from semantic_memory.models.enums import StatementStatus
+
+        source_id = uuid.UUID(str(payload["source_entity_id"]))
+        target_id = uuid.UUID(str(payload["target_entity_id"]))
+        source = self._entities.get(source_id, populate_existing=True)
+        target = self._entities.get(target_id, populate_existing=True)
+        if source is None or target is None:
+            raise UnknownEntityError(
+                "Merge entities missing at apply",
+                details={
+                    "source_entity_id": str(source_id),
+                    "target_entity_id": str(target_id),
+                },
+            )
+        blocked = self.unsupported_merge_references(source_id)
+        learning = blocked.get("learning") or {}
+        functional = blocked.get("functional") or {}
+        if (
+            blocked.get("time_event_association_count")
+            or any(learning.values())  # type: ignore[union-attr]
+            or any(functional.values())  # type: ignore[union-attr]
+        ):
+            raise ValidationFailedError(
+                "Unsafe merge rejected: source has TimeEvent, Learning, "
+                "or other functional references that will not be remapped",
+                details=blocked,
+            )
+        self._entities.mark_merged(source, target_entity_id=target.id)
+        for item in payload.get("alias_transfers") or []:
+            alias = str(item["alias"])  # type: ignore[index]
+            strength = str(item["identity_strength"])  # type: ignore[index]
             if self._entities.alias_exists_on_other_entity(alias=alias, entity_id=target.id):
                 continue
             self._entities.ensure_alias(
@@ -482,17 +637,85 @@ class EntityService:
                 alias=alias,
                 identity_strength=strength,
             )
-        # Re-point statement endpoints so graph exporters that ignore merge
-        # metadata do not drop edges (Cytoscape / raw SPO clients).
-        self._statements.reassign_entity_references(
-            source_entity_id=source.id,
-            target_entity_id=target.id,
+        for rewrite in payload.get("statement_rewrites") or []:
+            statement_id = uuid.UUID(str(rewrite["statement_id"]))  # type: ignore[index]
+            row = self._statements.get(statement_id)
+            if row is None:
+                raise ValidationFailedError(
+                    "Frozen merge statement is missing",
+                    details={"statement_id": str(statement_id)},
+                )
+            expected_status = str(rewrite.get("previous_status"))  # type: ignore[union-attr]
+            if row.status != expected_status:
+                raise ValidationFailedError(
+                    "Frozen merge statement changed",
+                    details={"statement_id": str(statement_id), "status": row.status},
+                )
+            action = str(rewrite["action"])  # type: ignore[index]
+            if action == "retract_duplicate":
+                row.status = StatementStatus.RETRACTED.value
+                continue
+            if action in {"rewrite_subject", "rewrite_subject_and_object"}:
+                row.subject_entity_id = target.id
+            if action in {"rewrite_object", "rewrite_subject_and_object"}:
+                row.object_entity_id = target.id
+                row.normalized_object = f"entity:{target.id}"
+        self._session.flush()
+        return target.id
+
+    def unsupported_merge_references(self, entity_id: uuid.UUID) -> dict[str, object]:
+        """References that v1 merge must not silently rewrite."""
+        from sqlalchemy import func, select
+
+        from semantic_memory.models.knowledge_ingestion import (
+            KnowledgeCandidate,
+            KnowledgeIngestion,
+            KnowledgeIngestionEffect,
         )
-        return MergeEntityResponse(
-            source=self._to_entity_response(merged),
-            target=self._to_entity_response(target),
-            request_id=request.request_id,
-        )
+        from semantic_memory.models.learning import LearningAssessment
+        from semantic_memory.models.provenance import Source
+        from semantic_memory.repositories.time_events import TimeEventRepository
+
+        session = self._session
+        learning = self._learning_dependency_counts(entity_id)
+        assessment_count = session.scalar(
+            select(func.count()).select_from(LearningAssessment).where(
+                LearningAssessment.learner_entity_id == entity_id
+            )
+        ) or 0
+        source_links = session.scalar(
+            select(func.count()).select_from(Source).where(Source.entity_id == entity_id)
+        ) or 0
+        external_refs = len(self._entities.list_external_references(entity_id))
+        ingest_docs = session.scalar(
+            select(func.count()).select_from(KnowledgeIngestion).where(
+                KnowledgeIngestion.document_entity_id == entity_id
+            )
+        ) or 0
+        committed_entities = session.scalar(
+            select(func.count()).select_from(KnowledgeCandidate).where(
+                KnowledgeCandidate.committed_entity_id == entity_id
+            )
+        ) or 0
+        effect_entities = session.scalar(
+            select(func.count()).select_from(KnowledgeIngestionEffect).where(
+                KnowledgeIngestionEffect.entity_id == entity_id
+            )
+        ) or 0
+        return {
+            "time_event_association_count": int(
+                TimeEventRepository(session).count_for_entity(entity_id)
+            ),
+            "learning": learning,
+            "functional": {
+                "learning_assessment_learner": int(assessment_count),
+                "source_entity_links": int(source_links),
+                "external_references": int(external_refs),
+                "knowledge_ingestion_document": int(ingest_docs),
+                "knowledge_candidate_committed_entity": int(committed_entities),
+                "knowledge_ingestion_effect_entity": int(effect_entities),
+            },
+        }
 
     def _learning_dependency_counts(self, entity_id) -> dict[str, int]:
         """Count Learning FK references that block unsafe entity merge."""

@@ -158,8 +158,8 @@ until Milestone M cutover.
 | **I** | Universal mutation lifecycle (prepare / commit / AssumptionSet) | Implemented on `next` — [ADR-012](adr/ADR-012-universal-prepare-commit.md) |
 | **J** | Durable operations, single worker, notifications inbox | Implemented on `next` — [ADR-013](adr/ADR-013-operations-and-notifications.md) |
 | **K** | TimeEvents (N:N, min 1 association) | Implemented on `feature/time-events` — [ADR-014](adr/ADR-014-ulkm-vs-operational-tables.md) |
-| **L** | Learning six-table domain (PCA pilot; sync v1) | Clone ontology generalized; Document-placeholder import remediated; L **OPEN** ([validation/milestone-l-final-validation.md](validation/milestone-l-final-validation.md)); **NO-GO prod** |
-| **M** | Integrated validation + production cutover | Planned — [next-cutover.md](next-cutover.md) |
+| **L** | Learning six-table domain (PCA pilot; sync v1) | **CLOSED** ([validation/milestone-l-closure.md](validation/milestone-l-closure.md)); durable ingestion + closure checks; **NO-GO prod** until M |
+| **M** | System validation and cutover (M1–M4) | **M4 NO-GO** — owner requires Option B mutation clean-break, B7 minimum, RC tag, deploy rehearsal ([decisions](validation/milestone-m-owner-decisions-2026-12-18.md)) |
 
 Suggested feature branches (merge into `next`, not `main`):
 `feature/prepare-commit`, `feature/operations`, `feature/time-events`,
@@ -186,8 +186,8 @@ Optional UI / advanced retrieval remain demand-driven as before.
 - Milestone I: universal mutation lifecycle — Implemented (`next`).
 - Milestone J: durable operations and notifications — Implemented (`next`).
 - Milestone K: TimeEvents (N:N, ≥1 association) — Implemented (`feature/time-events` → `next`).
-- Milestone L: Learning — Implemented + clone validation; remains OPEN (PCAConcept instance reclass); Milestone M still open; NO-GO prod.
-- Milestone M: integrated validation and production cutover — Planned.
+- Milestone L: Learning — **CLOSED**; Milestone M owns B/W/N + cutover; NO-GO prod.
+- Milestone M: system validation and cutover — M1–M3 done; M4 readiness filed; production not authorized.
 
 ## Stop conditions
 

@@ -1,0 +1,11 @@
+{
+  "label": "Regional failure — multi-knowledge scenario",
+  "scenario": "How can this application tolerate a regional failure?",
+  "knowledge_keys": [
+    "label:availability",
+    "label:elasticity",
+    "tech:kubernetes"
+  ],
+  "knowledge_keys_note": "Technology entities always use tech:* keys so labels and vignettes share identity.",
+  "notes": "Case study is Learning scope structure + shared ULKM targets; not a dedicated table."
+}
