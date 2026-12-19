@@ -14,7 +14,8 @@ The independent Statistics RC `2596840` must not be deployed after mutation reme
 | --- | --- |
 | Mutation parent | `08680575ecb583eb5ba7e23449c80aaedda93f6f` / `rc-mutation-contract-2026-12-19` |
 | Statistics source | `25968409f4d7f24271a80d828efd031b6ce65abe` |
-| Integration commit | cherry-pick of Statistics onto mutation, then this validation freeze |
+| Integration parent | `2261959` cherry-pick of Statistics onto mutation |
+| Frozen commit | recorded by annotated tag `rc-statistics-cumulative-2026-12-19` |
 | Full pytest on the cumulative tree | **637 passed** |
 | Alembic head | `p1a2b3c4d5e6` |
 | Agent catalogue in this tree | **51** after a future authorized deploy |
