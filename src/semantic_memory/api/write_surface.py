@@ -55,13 +55,15 @@ class HttpGovernedWriteGateMiddleware(BaseHTTPMiddleware):
             error_code="LEGACY_WRITE_DISABLED",
             message=(
                 "Governed HTTP writes are disabled on the Option B surface. "
-                "Use POST /v1/execution-plans/prepare and "
-                "POST /v1/execution-plans/commit."
+                "Use POST /v1/execution-plans/prepare, "
+                "POST /v1/execution-plans/commit, and "
+                "POST /v1/execution-plans/discard."
             ),
             details={
                 "path": path,
                 "prepare": "/v1/execution-plans/prepare",
                 "commit": "/v1/execution-plans/commit",
+                "discard": "/v1/execution-plans/discard",
             },
             retryable=False,
         )

@@ -329,3 +329,9 @@ class CommitPlanRequest(MutationEnvelope):
     """Commit accepts plan id only as semantic input (plus envelope auth)."""
 
     plan_id: uuid.UUID
+
+
+class DiscardPlanRequest(MutationEnvelope):
+    """Discard accepts plan id only as semantic input (plus envelope auth)."""
+
+    plan_id: uuid.UUID

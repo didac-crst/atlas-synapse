@@ -86,6 +86,7 @@ class CommitEngine:
                 f"Plan is not READY (status={plan.status})",
                 details={"plan_id": str(plan.id), "status": plan.status},
             )
+        _reject_dry_run_plan_commit(plan)
 
         # Serialize commit for this plan row. populate_existing avoids returning a
         # stale identity-map instance after a concurrent committer finished.
@@ -108,6 +109,7 @@ class CommitEngine:
                 f"Plan is not READY (status={plan.status})",
                 details={"plan_id": str(plan.id), "status": plan.status},
             )
+        _reject_dry_run_plan_commit(plan)
 
         assumptions = [PlanAssumption.model_validate(item) for item in plan.assumptions_json]
         stale_reason = verify_assumptions(self._session, assumptions)
@@ -997,3 +999,13 @@ class CommitEngine:
         time_event_id = uuid.UUID(str(payload["time_event_id"]))
         TimeEventRepository(self._session).delete(time_event_id)
         return time_event_id
+
+
+def _reject_dry_run_plan_commit(plan: ExecutionPlan) -> None:
+    """Dry-run previews are operational records, not commit authorizations."""
+    if bool((plan.intent_json or {}).get("dry_run")):
+        raise ValidationFailedError(
+            "dry-run preview plans cannot be committed; discard the plan "
+            "or stage a new explicit plan",
+            details={"plan_id": str(plan.id), "dry_run": True},
+        )

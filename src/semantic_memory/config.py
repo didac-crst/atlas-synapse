@@ -212,7 +212,7 @@ class Settings(BaseSettings):
         description=(
             "legacy keeps HTTP governed write routes (production default). "
             "option_b rejects those routes so governed mutations must use "
-            "POST /v1/execution-plans/prepare and /commit. Learning and TimeEvent "
+            "POST /v1/execution-plans/prepare, /commit, and /discard. Learning and TimeEvent "
             "HTTP writes stay available because they already use prepare/commit."
         ),
     )

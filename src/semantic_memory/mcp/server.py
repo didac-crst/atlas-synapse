@@ -32,6 +32,7 @@ from semantic_memory.runtime_info import runtime_config
 from semantic_memory.schemas.batches import AssertBatchRequest
 from semantic_memory.schemas.execution_plans import (
     CommitPlanRequest,
+    DiscardPlanRequest,
     PrepareConstructedRequest,
 )
 from semantic_memory.schemas.learning import (
@@ -472,8 +473,8 @@ def build_all_mcp_tools() -> list[ToolSpec]:
             "stage_changes",
             "Prepare a durable execution plan (universal mutation engine). "
             "Returns READY/BLOCKED/ACCEPTED. Use commit_changes for explicit commit, "
-            "or commit_policy=auto. dry_run=true stages a READY plan without "
-            "persisting knowledge; the plan row itself is operational state. "
+            "or commit_policy=auto. dry_run=true stages a READY preview plan without "
+            "persisting knowledge; that preview is not authorization to commit. "
             "dry_run=true with commit_policy=auto is rejected. Prefer async for large imports.",
             lambda session, payload: OperationsMCPTools(session).stage_changes(payload),
             request_model=PrepareConstructedRequest,
@@ -482,10 +483,19 @@ def build_all_mcp_tools() -> list[ToolSpec]:
         _payload_tool(
             "commit_changes",
             "Commit a READY execution plan by plan_id (decision-free applicator). "
-            "dry_run is not supported; commit is the persist action.",
+            "dry_run is not supported; commit is the persist action. "
+            "Plans staged with dry_run=true are previews and cannot be committed.",
             lambda session, payload: OperationsMCPTools(session).commit_changes(payload),
             request_model=CommitPlanRequest,
             surface=McpToolSurface.AGENT,
+        ),
+        _payload_tool(
+            "discard_changes",
+            "Discard an uncommitted execution plan by plan_id. Preserves the plan "
+            "row and audit history. Discarded plans cannot be committed. "
+            "dry_run is not supported.",
+            lambda session, payload: OperationsMCPTools(session).discard_changes(payload),
+            request_model=DiscardPlanRequest,
         ),
         _payload_tool(
             "get_changeset",
@@ -963,6 +973,7 @@ def _agent_instructions(cfg: Settings) -> str:
             "Ontology: propose_class or propose_predicate, then apply_ontology_proposal "
             "when READY_TO_APPLY. Knowledge writes that support preview use stage_changes "
             "then commit_changes, or dry_run=true on tools that still advertise it. "
+            "A dry_run preview plan cannot be committed; discard unused plans via HTTP. "
             "Learning mutations AUTO-commit immediately; they reject dry_run and unknown "
             "fields and do not stage. After recording, retrieve evidence with "
             "get_learning_assessment; list_learning_assessments is an index only. "

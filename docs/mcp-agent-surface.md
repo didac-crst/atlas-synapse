@@ -43,6 +43,9 @@ use the universal prepare/commit engine (`LEARNING_APPLY`, `CommitPolicy.AUTO`).
 They AUTO-commit immediately, reject `dry_run` and unknown fields, and do not
 stage. Knowledge writes that support preview still use `stage_changes` /
 `commit_changes` or `dry_run=true` where that envelope is advertised.
+A `dry_run=true` plan is a preview, not a staged commit authorization.
+Discard remains off the 51-tool agent catalogue; operators use
+`POST /v1/execution-plans/discard`.
 
 ## Clean-break `option_b` catalog
 

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -51,6 +53,19 @@ from semantic_memory.exceptions import (
 from semantic_memory.schemas.errors import ErrorEnvelope
 
 logger = logging.getLogger(__name__)
+
+
+def _jsonable_error_content(body: ErrorEnvelope) -> Any:
+    """Serialize ErrorEnvelope details that may contain exception objects.
+
+    Pydantic model validators raise ValueError, which RequestValidationError
+    stores in ``ctx.error``. JSONResponse then fails with HTTP 500 unless those
+    values are converted to JSON-safe types.
+    """
+    return jsonable_encoder(
+        body.model_dump(mode="python"),
+        custom_encoder={BaseException: str},
+    )
 
 _STATUS_BY_ERROR: dict[type[DomainError], int] = {
     UnknownClassError: 404,
@@ -104,7 +119,9 @@ def register_exception_handlers(app: FastAPI) -> None:
             request_id=exc.request_id,
             retryable=exc.retryable,
         )
-        return JSONResponse(status_code=status_code, content=body.model_dump())
+        return JSONResponse(
+            status_code=status_code, content=_jsonable_error_content(body)
+        )
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error_handler(
@@ -116,7 +133,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             details={"errors": exc.errors()},
             retryable=False,
         )
-        return JSONResponse(status_code=422, content=body.model_dump())
+        return JSONResponse(status_code=422, content=_jsonable_error_content(body))
 
     @app.exception_handler(ValueError)
     async def _value_error_handler(_request: Request, exc: ValueError) -> JSONResponse:
@@ -127,4 +144,4 @@ def register_exception_handlers(app: FastAPI) -> None:
             details={},
             retryable=False,
         )
-        return JSONResponse(status_code=422, content=body.model_dump())
+        return JSONResponse(status_code=422, content=_jsonable_error_content(body))

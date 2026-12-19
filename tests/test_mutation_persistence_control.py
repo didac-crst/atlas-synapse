@@ -15,6 +15,7 @@ from semantic_memory.mcp.surfaces import AGENT_TOOL_NAMES, LEARNING_TOOL_NAMES
 from semantic_memory.models.enums import CommitPolicy, ExecutionPlanStatus, TimeEventPrecision
 from semantic_memory.schemas.execution_plans import (
     CommitPlanRequest,
+    DiscardPlanRequest,
     PlanEntityIntent,
     PrepareConstructedRequest,
 )
@@ -48,7 +49,9 @@ LEARNING_MUTATION_MODELS = (
     CorrectLearningAssessmentResultRequest,
 )
 
-REJECT_DRY_RUN_TOOLS = frozenset({"commit_changes", "acknowledge_notifications"})
+REJECT_DRY_RUN_TOOLS = frozenset(
+    {"commit_changes", "discard_changes", "acknowledge_notifications"}
+)
 LEARNING_MUTATION_TOOLS = LEARNING_TOOL_NAMES - {
     "list_learning_scopes",
     "get_learning_scope_tree",
@@ -184,6 +187,36 @@ def test_stage_changes_dry_run_persists_ready_plan_not_knowledge(
     assert retry.plan_id == first.plan_id
     assert after_entities == before_entities
     assert plans == 1
+    with pytest.raises(ValidationFailedError, match="cannot be committed"):
+        MutationPlanService(db_session).commit(
+            CommitPlanRequest(
+                actor_key="writer",
+                request_id=uuid.uuid4(),
+                idempotency_key=str(uuid.uuid4()),
+                plan_id=first.plan_id,
+            )
+        )
+    discarded = MutationPlanService(db_session).discard(
+        DiscardPlanRequest(
+            actor_key="writer",
+            request_id=uuid.uuid4(),
+            idempotency_key=str(uuid.uuid4()),
+            plan_id=first.plan_id,
+        )
+    )
+    assert discarded.status == ExecutionPlanStatus.DISCARDED
+    stored = MutationPlanService(db_session).get_plan(first.plan_id)
+    assert stored.status == ExecutionPlanStatus.DISCARDED
+    assert stored.plan_id == first.plan_id
+    with pytest.raises(ValidationFailedError, match="not READY"):
+        MutationPlanService(db_session).commit(
+            CommitPlanRequest(
+                actor_key="writer",
+                request_id=uuid.uuid4(),
+                idempotency_key=str(uuid.uuid4()),
+                plan_id=first.plan_id,
+            )
+        )
 
 
 def test_time_event_dry_run_retry_is_idempotent(db_session: Session) -> None:
@@ -206,6 +239,27 @@ def test_time_event_dry_run_retry_is_idempotent(db_session: Session) -> None:
     after = db_session.execute(text("SELECT count(*) FROM time_event")).scalar_one()
     assert first.plan_id == second.plan_id
     assert after == before
+    assert first.plan_id is not None
+    with pytest.raises(ValidationFailedError, match="cannot be committed"):
+        MutationPlanService(db_session).commit(
+            CommitPlanRequest(
+                actor_key="writer",
+                request_id=uuid.uuid4(),
+                idempotency_key=str(uuid.uuid4()),
+                plan_id=first.plan_id,
+            )
+        )
+    discarded = MutationPlanService(db_session).discard(
+        DiscardPlanRequest(
+            actor_key="writer",
+            request_id=uuid.uuid4(),
+            idempotency_key=str(uuid.uuid4()),
+            plan_id=first.plan_id,
+        )
+    )
+    assert discarded.status == ExecutionPlanStatus.DISCARDED
+    still = db_session.execute(text("SELECT count(*) FROM time_event")).scalar_one()
+    assert still == before
 
 
 def test_advanced_create_entity_schema_and_registry() -> None:

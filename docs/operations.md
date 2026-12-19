@@ -50,7 +50,7 @@ Every semantic-review invocation is recorded in `llm_call_log` (not `operation_l
 
 `dry_run=true` on knowledge and ontology apply mutations runs the **same** identity, validation, and semantic-review path inside a rolled-back savepoint. Knowledge, provenance, and idempotency records are not persisted; operation logs may record the dry-run. Response fields such as `operation_mode`, `would_persist`, and `WOULD_*` statement actions distinguish previews from commits. See invariants 20–22.
 
-`stage_changes` with `dry_run=true` stores a durable READY plan and does not persist knowledge. `commit_changes` rejects `dry_run`. TimeEvent list `offset` is deterministic only while the result set is unchanged; concurrent inserts or deletes require the `after_start_at` / `after_id` cursor.
+`stage_changes` with `dry_run=true` stores a durable READY preview plan and does not persist knowledge. That preview cannot be committed. Explicit staging without `dry_run` remains committable. Uncommitted plans can be discarded through `POST /v1/execution-plans/discard` or advanced `discard_changes`; discard preserves audit history. `commit_changes` and `discard_changes` reject `dry_run`. TimeEvent list `offset` is deterministic only while the result set is unchanged; concurrent inserts or deletes require the `after_start_at` / `after_id` cursor. Request validation failures, including Pydantic model-validator errors, return HTTP 422 with a JSON-serializable `ErrorEnvelope`.
 
 ## Write clarification lifecycle
 

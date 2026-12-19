@@ -13,6 +13,7 @@ from semantic_memory.api.transactions import run_audited_mutation
 from semantic_memory.db import get_db_session
 from semantic_memory.schemas.execution_plans import (
     CommitPlanRequest,
+    DiscardPlanRequest,
     ExecutionPlanView,
     PrepareConstructedRequest,
 )
@@ -45,6 +46,13 @@ def prepare_constructed(
 def commit_plan(request: CommitPlanRequest, session: DbSession) -> ExecutionPlanView:
     return run_audited_mutation(
         session, lambda: MutationPlanService(session).commit(request)
+    )
+
+
+@router.post("/execution-plans/discard", response_model=ExecutionPlanView)
+def discard_plan(request: DiscardPlanRequest, session: DbSession) -> ExecutionPlanView:
+    return run_audited_mutation(
+        session, lambda: MutationPlanService(session).discard(request)
     )
 
 

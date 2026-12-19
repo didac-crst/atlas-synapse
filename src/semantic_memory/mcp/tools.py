@@ -710,6 +710,18 @@ class OperationsMCPTools:
             ),
         )
 
+    def discard_changes(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from semantic_memory.schemas.execution_plans import DiscardPlanRequest
+        from semantic_memory.services.mutation_plan import MutationPlanService
+
+        return _run_mutation(
+            self._session,
+            payload,
+            lambda p: MutationPlanService(self._session).discard(
+                DiscardPlanRequest.model_validate(p)
+            ),
+        )
+
     def get_changeset(self, payload: dict[str, Any]) -> dict[str, Any]:
         from semantic_memory.services.mutation_plan import MutationPlanService
 

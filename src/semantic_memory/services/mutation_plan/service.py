@@ -26,6 +26,7 @@ from semantic_memory.models.enums import (
 from semantic_memory.models.execution_plans import ExecutionPlan
 from semantic_memory.schemas.execution_plans import (
     CommitPlanRequest,
+    DiscardPlanRequest,
     ExecutionPlanView,
     PlanAssumption,
     PlanBlocker,
@@ -316,6 +317,14 @@ class MutationPlanService:
                 self._session.flush()
                 return self._to_view(plan)
             raise
+        if plan.status == ExecutionPlanStatus.READY.value and bool(
+            (plan.intent_json or {}).get("dry_run")
+        ):
+            raise ValidationFailedError(
+                "dry-run preview plans cannot be committed; discard the plan "
+                "or stage a new explicit plan",
+                details={"plan_id": str(request.plan_id), "dry_run": True},
+            )
         plan = self._commit.commit(
             plan,
             actor_id=actor.id,
@@ -327,6 +336,44 @@ class MutationPlanService:
             ),
         )
         self._emit_terminal_notification(plan)
+        return self._to_view(plan)
+
+    def discard(self, request: DiscardPlanRequest) -> ExecutionPlanView:
+        from semantic_memory.services.dry_run import reject_unsupported_dry_run
+
+        reject_unsupported_dry_run(request.dry_run, operation="discard_changes")
+        actor = self._actors.require_active_actor(request.actor_key)
+        plan = self._session.get(ExecutionPlan, request.plan_id)
+        if plan is None:
+            raise ValidationFailedError(
+                "Unknown execution plan",
+                details={"plan_id": str(request.plan_id)},
+            )
+        if plan.actor_id != actor.id:
+            raise ValidationFailedError(
+                "Plan actor mismatch",
+                details={"plan_id": str(request.plan_id)},
+            )
+        if plan.status == ExecutionPlanStatus.DISCARDED.value:
+            return self._to_view(plan)
+        if plan.status == ExecutionPlanStatus.COMMITTED.value:
+            raise ValidationFailedError(
+                "Committed plans cannot be discarded",
+                details={"plan_id": str(request.plan_id), "status": plan.status},
+            )
+        if plan.status not in {
+            ExecutionPlanStatus.ACCEPTED.value,
+            ExecutionPlanStatus.BLOCKED.value,
+            ExecutionPlanStatus.READY.value,
+            ExecutionPlanStatus.STALE.value,
+            ExecutionPlanStatus.FAILED.value,
+        }:
+            raise ValidationFailedError(
+                f"Plan cannot be discarded (status={plan.status})",
+                details={"plan_id": str(request.plan_id), "status": plan.status},
+            )
+        plan.status = ExecutionPlanStatus.DISCARDED.value
+        self._session.flush()
         return self._to_view(plan)
 
     def get_plan(self, plan_id: uuid.UUID) -> ExecutionPlanView:
