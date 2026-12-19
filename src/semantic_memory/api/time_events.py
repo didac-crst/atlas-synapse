@@ -25,6 +25,10 @@ DbSession = Annotated[Session, Depends(get_db_session)]
 
 class DeleteResponse(BaseModel):
     deleted: bool = True
+    dry_run: bool = False
+    operation_mode: str = "execute"
+    would_persist: bool | None = None
+    plan_id: str | None = None
 
 
 @router.post("/upsert", response_model=TimeEventView)
@@ -34,8 +38,8 @@ def upsert_time_event(request: UpsertTimeEventRequest, session: DbSession) -> Ti
 
 @router.post("/delete", response_model=DeleteResponse)
 def delete_time_event(request: DeleteTimeEventRequest, session: DbSession) -> DeleteResponse:
-    run_audited_mutation(session, lambda: TimeEventService(session).delete(request))
-    return DeleteResponse()
+    result = run_audited_mutation(session, lambda: TimeEventService(session).delete(request))
+    return DeleteResponse.model_validate(result)
 
 
 @router.post("/list", response_model=list[TimeEventView])

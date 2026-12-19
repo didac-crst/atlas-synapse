@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import and_, delete, func, or_, select, text
 from sqlalchemy.orm import Session
 
 from semantic_memory.models.time_events import TimeEvent, TimeEventEntity
@@ -49,6 +49,12 @@ class TimeEventRepository:
         entity_ids: list[uuid.UUID],
     ) -> TimeEvent:
         row = self.get(time_event_id)
+        self._session.execute(
+            text(
+                "SET CONSTRAINTS time_event_min_association_ins, "
+                "time_event_entity_min_association_del DEFERRED"
+            )
+        )
         if row is None:
             self._session.execute(
                 text(
@@ -138,6 +144,9 @@ class TimeEventRepository:
         window_start: datetime | None = None,
         window_end: datetime | None = None,
         limit: int = 50,
+        offset: int = 0,
+        after_start_at: datetime | None = None,
+        after_id: uuid.UUID | None = None,
     ) -> list[TimeEvent]:
         stmt = select(TimeEvent)
         if entity_id is not None:
@@ -155,5 +164,17 @@ class TimeEventRepository:
             stmt = stmt.where(TimeEvent.end_at > window_start)
         elif window_end is not None:
             stmt = stmt.where(TimeEvent.start_at < window_end)
-        stmt = stmt.order_by(TimeEvent.start_at.desc(), TimeEvent.id.desc()).limit(limit)
+        if after_start_at is not None and after_id is not None:
+            stmt = stmt.where(
+                or_(
+                    TimeEvent.start_at > after_start_at,
+                    and_(TimeEvent.start_at == after_start_at, TimeEvent.id > after_id),
+                )
+            )
+            offset = 0
+        stmt = (
+            stmt.order_by(TimeEvent.start_at.asc(), TimeEvent.id.asc())
+            .offset(offset)
+            .limit(limit)
+        )
         return list(self._session.scalars(stmt).unique())

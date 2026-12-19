@@ -792,14 +792,17 @@ class TimeEventsMCPTools:
 
         class _Deleted(BaseModel):
             deleted: bool = True
+            dry_run: bool = False
+            operation_mode: str = "execute"
+            would_persist: bool | None = None
+            plan_id: str | None = None
 
         return _run_mutation(
             self._session,
             payload,
-            lambda p: (
-                TimeEventService(self._session).delete(DeleteTimeEventRequest.model_validate(p)),
-                _Deleted(),
-            )[1],
+            lambda p: _Deleted.model_validate(
+                TimeEventService(self._session).delete(DeleteTimeEventRequest.model_validate(p))
+            ),
         )
 
     def get_time_events(self, payload: dict[str, Any]) -> dict[str, Any]:

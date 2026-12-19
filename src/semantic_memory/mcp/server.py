@@ -466,14 +466,17 @@ def build_all_mcp_tools() -> list[ToolSpec]:
             "stage_changes",
             "Prepare a durable execution plan (universal mutation engine). "
             "Returns READY/BLOCKED/ACCEPTED. Use commit_changes for explicit commit, "
-            "or commit_policy=auto. Prefer async for large imports.",
+            "or commit_policy=auto. dry_run=true stages a READY plan without "
+            "persisting knowledge; the plan row itself is operational state. "
+            "dry_run=true with commit_policy=auto is rejected. Prefer async for large imports.",
             lambda session, payload: OperationsMCPTools(session).stage_changes(payload),
             request_model=PrepareConstructedRequest,
             surface=McpToolSurface.AGENT,
         ),
         _payload_tool(
             "commit_changes",
-            "Commit a READY execution plan by plan_id (decision-free applicator).",
+            "Commit a READY execution plan by plan_id (decision-free applicator). "
+            "dry_run is not supported; commit is the persist action.",
             lambda session, payload: OperationsMCPTools(session).commit_changes(payload),
             request_model=CommitPlanRequest,
             surface=McpToolSurface.AGENT,
@@ -504,7 +507,9 @@ def build_all_mcp_tools() -> list[ToolSpec]:
         _payload_tool(
             "get_time_events",
             "List TimeEvents by temporal window and/or concerned entity_id "
-            "(functional domain; not ULKM Event statements).",
+            "(functional domain; not ULKM Event statements). Order is start_at ASC, "
+            "id ASC. offset is deterministic on an unchanged dataset; use "
+            "after_start_at + after_id when concurrent inserts or deletes are possible.",
             lambda session, payload: TimeEventsMCPTools(session).get_time_events(payload),
             request_model=ListTimeEventsRequest,
             surface=McpToolSurface.AGENT,

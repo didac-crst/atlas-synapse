@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from semantic_memory.exceptions import ValidationFailedError
 from semantic_memory.models.enums import TimeEventPrecision
@@ -29,6 +30,30 @@ def _as_utc(value: datetime) -> datetime:
     return value.astimezone(UTC)
 
 
+def _zone(timezone: str | None) -> ZoneInfo | None:
+    if timezone is None or timezone == "":
+        return None
+    try:
+        return ZoneInfo(timezone)
+    except ZoneInfoNotFoundError as exc:
+        raise ValidationFailedError(
+            "Unknown IANA timezone",
+            details={"timezone": timezone},
+        ) from exc
+
+
+def _civil_midnight(year: int, month: int, day: int, zone: ZoneInfo | None) -> datetime:
+    """Return the UTC instant of local civil midnight.
+
+    When timezone is omitted, the civil calendar is UTC. UTC storage of the
+    resulting instants does not by itself preserve a named local civil day.
+    """
+    if zone is None:
+        return datetime(year, month, day, tzinfo=UTC)
+    local = datetime(year, month, day, tzinfo=zone)
+    return local.astimezone(UTC)
+
+
 def normalize_occurrence(
     *,
     precision: TimeEventPrecision | str,
@@ -37,16 +62,23 @@ def normalize_occurrence(
     year: int | None = None,
     month: int | None = None,
     day: int | None = None,
+    timezone: str | None = None,
 ) -> OccurrenceBounds:
     prec = TimeEventPrecision(precision)
+    zone = _zone(timezone)
+    if prec == TimeEventPrecision.DATETIME and zone is not None:
+        raise ValidationFailedError(
+            "timezone applies only to year, month, and day precision",
+            details={"precision": prec.value, "timezone": timezone},
+        )
     if prec == TimeEventPrecision.YEAR:
         if year is None:
             raise ValidationFailedError(
                 "year precision requires year",
                 details={"precision": prec.value},
             )
-        start = datetime(year, 1, 1, tzinfo=UTC)
-        end = datetime(year + 1, 1, 1, tzinfo=UTC)
+        start = _civil_midnight(year, 1, 1, zone)
+        end = _civil_midnight(year + 1, 1, 1, zone)
     elif prec == TimeEventPrecision.MONTH:
         if year is None or month is None:
             raise ValidationFailedError(
@@ -55,22 +87,20 @@ def normalize_occurrence(
             )
         if not 1 <= month <= 12:
             raise ValidationFailedError("month must be 1..12", details={"month": month})
-        start = datetime(year, month, 1, tzinfo=UTC)
+        start = _civil_midnight(year, month, 1, zone)
         if month == 12:
-            end = datetime(year + 1, 1, 1, tzinfo=UTC)
+            end = _civil_midnight(year + 1, 1, 1, zone)
         else:
-            end = datetime(year, month + 1, 1, tzinfo=UTC)
+            end = _civil_midnight(year, month + 1, 1, zone)
     elif prec == TimeEventPrecision.DAY:
         if year is None or month is None or day is None:
             raise ValidationFailedError(
                 "day precision requires year, month, and day",
                 details={"precision": prec.value},
             )
-        start = datetime(year, month, day, tzinfo=UTC)
-        # next day via datetime arithmetic
-        from datetime import timedelta
-
-        end = start + timedelta(days=1)
+        start = _civil_midnight(year, month, day, zone)
+        next_day = datetime(year, month, day) + timedelta(days=1)
+        end = _civil_midnight(next_day.year, next_day.month, next_day.day, zone)
     elif prec == TimeEventPrecision.DATETIME:
         if start_at is None or end_at is None:
             raise ValidationFailedError(

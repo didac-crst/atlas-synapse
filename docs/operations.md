@@ -47,6 +47,8 @@ Every semantic-review invocation is recorded in `llm_call_log` (not `operation_l
 
 `dry_run=true` on knowledge and ontology apply mutations runs the **same** identity, validation, and semantic-review path inside a rolled-back savepoint. Knowledge, provenance, and idempotency records are not persisted; operation logs may record the dry-run. Response fields such as `operation_mode`, `would_persist`, and `WOULD_*` statement actions distinguish previews from commits. See invariants 20–22.
 
+`stage_changes` with `dry_run=true` stores a durable READY plan and does not persist knowledge. `commit_changes` rejects `dry_run`. TimeEvent list `offset` is deterministic only while the result set is unchanged; concurrent inserts or deletes require the `after_start_at` / `after_id` cursor.
+
 ## Write clarification lifecycle
 
 Identity ambiguity on statement writes issues a `write_clarification_request` handle (control-plane state). Callers resume with `answer_identity_clarification` (`chosen_entity` / `create_new` / `reject`). Handles are **one-shot**, expire (~30 minutes), and may be superseded when a fresh clarification is required. Before resume, AtlasSynapse rechecks current production state. Terminal rows are GC'd after retention (~7 days). A handle created under dry-run remains dry-run on answer.

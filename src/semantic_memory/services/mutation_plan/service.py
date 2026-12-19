@@ -50,6 +50,17 @@ class MutationPlanService:
     def prepare_constructed(self, request: PrepareConstructedRequest) -> ExecutionPlanView:
         actor = self._actors.require_active_actor(request.actor_key)
         self._require_prepare_capabilities(actor, request)
+        if request.dry_run and request.commit_policy == CommitPolicy.AUTO:
+            raise ValidationFailedError(
+                "dry_run=true conflicts with commit_policy=auto; "
+                "preview stages a READY plan and does not persist knowledge",
+                details={
+                    "dry_run": True,
+                    "commit_policy": request.commit_policy.value,
+                },
+            )
+        if request.dry_run:
+            request = request.model_copy(update={"commit_policy": CommitPolicy.EXPLICIT})
 
         if request.execution_mode == ExecutionMode.ASYNC and not self._settings.mutation_worker_enabled:
             raise ValidationFailedError(
@@ -267,6 +278,9 @@ class MutationPlanService:
         return self._to_view(plan)
 
     def commit(self, request: CommitPlanRequest) -> ExecutionPlanView:
+        from semantic_memory.services.dry_run import reject_unsupported_dry_run
+
+        reject_unsupported_dry_run(request.dry_run, operation="commit_changes")
         actor = self._actors.require_active_actor(request.actor_key)
         plan = self._session.get(ExecutionPlan, request.plan_id)
         if plan is None:

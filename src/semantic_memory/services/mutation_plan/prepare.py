@@ -1659,6 +1659,7 @@ class PrepareEngine:
                 year=item.year,
                 month=item.month,
                 day=item.day,
+                timezone=item.timezone,
             )
         except Exception as exc:  # noqa: BLE001 — ValidationFailedError or ValueError
             blockers.append(

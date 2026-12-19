@@ -199,6 +199,7 @@ class PlanTimeEventIntent(BaseModel):
     year: int | None = None
     month: int | None = None
     day: int | None = None
+    timezone: str | None = None
     entity_ids: list[uuid.UUID] = Field(default_factory=list)
     entity_client_item_ids: list[str] = Field(default_factory=list)
     source_id: uuid.UUID | None = None

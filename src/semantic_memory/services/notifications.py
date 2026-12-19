@@ -72,6 +72,9 @@ class NotificationService:
         return [self._to_view(row) for row in rows]
 
     def acknowledge(self, request: AcknowledgeNotificationsRequest) -> int:
+        from semantic_memory.services.dry_run import reject_unsupported_dry_run
+
+        reject_unsupported_dry_run(request.dry_run, operation="acknowledge_notifications")
         actor = self._actors.require_active_actor(request.actor_key)
         now = datetime.now(UTC)
         count = 0

@@ -6,11 +6,22 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from semantic_memory.exceptions import ValidationFailedError
 from semantic_memory.schemas.dry_run import (
     EntityWriteAction,
     OperationMode,
     StatementWriteAction,
 )
+
+
+def reject_unsupported_dry_run(dry_run: bool, *, operation: str) -> None:
+    """Fail closed when a mutation advertises dry_run but cannot preview."""
+    if dry_run:
+        raise ValidationFailedError(
+            f"{operation} does not support dry_run; omit the parameter or use "
+            "stage_changes with commit_policy=explicit to preview a plan",
+            details={"operation": operation, "dry_run": True},
+        )
 
 
 def infer_would_persist(result: BaseModel) -> bool:

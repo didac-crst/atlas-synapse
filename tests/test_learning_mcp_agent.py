@@ -79,8 +79,9 @@ def test_agent_learning_tools_advertise_typed_schemas() -> None:
 
 
 def test_chatgpt_without_delegate_cannot_access_learner(
-    db_session: Session,
+    db_session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.delenv("LEARNING_DELEGATE_ACTOR_KEYS", raising=False)
     get_settings.cache_clear()
     learner = _create_entity(db_session, class_key="Person")
     _ensure_chatgpt(db_session)

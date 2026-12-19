@@ -169,6 +169,8 @@ Dry-run runs the full identity / validation / review pipeline inside a savepoint
 
 Invariant: `dry_run=true` produces no durable knowledge, provenance, or idempotency side effects. An `operation_log` row is still written with `operation_mode=dry_run` in the response payload for operational observability (not knowledge history).
 
+`stage_changes` with `dry_run=true` prepares a durable READY `execution_plan`. That plan row is operational control-plane state, not a knowledge write. `commit_changes` and `acknowledge_notifications` reject `dry_run`. Compatibility façades that still advertise `dry_run` keep the documented preview semantics above. The eventual clean-break staged architecture can remove `dry_run` from `stage_changes` because staging already means prepare-without-commit.
+
 When identity is `AMBIGUOUS`, AtlasSynapse also issues a durable **control-plane** `clarification_request_id` (outside the dry-run rollback). See below.
 
 ### Statement `return_mode` (agent projections)
