@@ -19,6 +19,7 @@ from semantic_memory.models.learning import (
     LearningScopeNode,
 )
 from semantic_memory.services.learning.mastery import EvidencePoint
+from semantic_memory.services.learning.mastery_shadow import ShadowEvidence
 
 
 class LearningRepository:
@@ -191,6 +192,49 @@ class LearningRepository:
                 recorded_at=row.recorded_at,
                 score=row.score,
                 supersedes_result_id=row.supersedes_result_id,
+            )
+            for row in rows
+        ]
+
+    def shadow_evidence_for_item(self, learning_item_id: uuid.UUID) -> list[ShadowEvidence]:
+        rows = self._session.execute(
+            select(
+                LearningAssessmentResult.id,
+                LearningAssessmentResult.assessment_id,
+                LearningAssessmentResult.learning_item_id,
+                LearningItem.target_entity_id,
+                LearningAssessment.assessed_at,
+                LearningAssessment.recorded_at,
+                LearningAssessmentResult.score,
+                LearningAssessmentResult.supersedes_result_id,
+                LearningAssessmentResult.difficulty,
+                LearningAssessmentResult.competence_level,
+                LearningAssessmentResult.evidence,
+                LearningAssessment.evidence.label("assessment_evidence"),
+                LearningAssessment.assessment_method,
+            )
+            .join(
+                LearningAssessment,
+                LearningAssessment.id == LearningAssessmentResult.assessment_id,
+            )
+            .join(LearningItem, LearningItem.id == LearningAssessmentResult.learning_item_id)
+            .where(LearningAssessmentResult.learning_item_id == learning_item_id)
+        ).all()
+        return [
+            ShadowEvidence(
+                result_id=row.id,
+                assessment_id=row.assessment_id,
+                learning_item_id=row.learning_item_id,
+                target_entity_id=row.target_entity_id,
+                assessed_at=row.assessed_at,
+                recorded_at=row.recorded_at,
+                score=row.score,
+                supersedes_result_id=row.supersedes_result_id,
+                difficulty=row.difficulty,
+                competence_level=row.competence_level,
+                result_evidence=dict(row.evidence or {}),
+                assessment_evidence=dict(row.assessment_evidence or {}),
+                assessment_method=row.assessment_method,
             )
             for row in rows
         ]

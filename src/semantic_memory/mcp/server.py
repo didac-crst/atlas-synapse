@@ -688,7 +688,9 @@ def build_all_mcp_tools() -> list[ToolSpec]:
         ),
         _payload_tool(
             "get_learning_mastery_as_of",
-            "Query mastery as-known-at (recorded) or retrospective (assessed) time.",
+            "Query mastery as-known-at (recorded) or retrospective (assessed) time. "
+            "Optional estimation_policy_version or compare_shadow adds a read-only "
+            "experimental comparison. Shadow results are not authoritative.",
             lambda session, payload: LearningMCPTools(session).get_learning_mastery_as_of(
                 payload
             ),
@@ -977,6 +979,14 @@ def _agent_instructions(cfg: Settings) -> str:
             "Learning mutations AUTO-commit immediately; they reject dry_run and unknown "
             "fields and do not stage. After recording, retrieve evidence with "
             "get_learning_assessment; list_learning_assessments is an index only. "
+            "When recording a Learning assessment, capture learning-evidence-v1 metadata "
+            "in result evidence when known: question_key, question_version, observation_kind, "
+            "cluster_key, option_count or guess_probability, slip_probability, rubric counts "
+            "and criteria, difficulty, and cognitive_level. Leave unknown fields absent; "
+            "do not invent difficulty, guessing, slip, or correlation values. "
+            "Historical evidence stays unchanged. Compare experimental mastery with "
+            "get_learning_mastery_as_of using compare_shadow=true or a named shadow policy; "
+            "EMA current_mastery remains authoritative. "
             "Interpret progress with assessment_coverage_ratio, average_assessed_mastery, "
             "demonstrated_mastery_ratio, and scope_ready. curriculum_ready is true only "
             "when the enrolled scope is marked complete. Overview counts use "

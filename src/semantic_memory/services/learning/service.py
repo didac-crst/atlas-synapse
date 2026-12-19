@@ -60,6 +60,15 @@ from semantic_memory.services.learning.mastery import (
     recording_time_mastery_after,
     replay_mastery,
 )
+from semantic_memory.services.learning.mastery_shadow import (
+    AUTHORITATIVE_POLICY,
+    SHADOW_POLICY_IDS,
+    SHADOW_POLICY_V0,
+    estimate_shadow,
+    evaluation_timestamp,
+    resolve_shadow_policy,
+    shadow_estimate_payload,
+)
 from semantic_memory.services.learning.progress import (
     AssessableNode,
     aggregate_duplicate_targets,
@@ -1051,7 +1060,7 @@ class LearningService:
             as_of_assessed=request.as_of_assessed,
             as_of_recorded=request.as_of_recorded,
         )
-        return {
+        payload: dict[str, Any] = {
             "learning_item_id": str(item.id),
             "mastery": None if value is None else str(value),
             "current_mastery": (
@@ -1063,6 +1072,54 @@ class LearningService:
                 else "retrospective"
             ),
         }
+        requested_policy = request.estimation_policy_version
+        compare = request.compare_shadow or (
+            requested_policy is not None and requested_policy != AUTHORITATIVE_POLICY
+        )
+        if requested_policy is not None and requested_policy not in {
+            AUTHORITATIVE_POLICY,
+            *SHADOW_POLICY_IDS,
+        }:
+            raise ValidationFailedError(
+                "Unknown estimation policy",
+                details={"estimation_policy_version": requested_policy},
+            )
+        if not compare:
+            return payload
+        shadow_policy_id = (
+            requested_policy
+            if requested_policy in SHADOW_POLICY_IDS
+            else SHADOW_POLICY_V0
+        )
+        shadow_rows = self._repo.shadow_evidence_for_item(item.id)
+        shadow = estimate_shadow(
+            shadow_rows,
+            policy=resolve_shadow_policy(shadow_policy_id),
+            as_of=evaluation_timestamp(
+                as_of_assessed=request.as_of_assessed,
+                as_of_recorded=request.as_of_recorded,
+            ),
+            as_of_assessed=request.as_of_assessed,
+            as_of_recorded=request.as_of_recorded,
+        )
+        payload["authoritative_policy_version"] = AUTHORITATIVE_POLICY
+        payload["shadow"] = shadow_estimate_payload(shadow)
+        payload["shadow_comparators"] = [
+            shadow_estimate_payload(
+                estimate_shadow(
+                    shadow_rows,
+                    policy=resolve_shadow_policy(policy_id),
+                    as_of=evaluation_timestamp(
+                        as_of_assessed=request.as_of_assessed,
+                        as_of_recorded=request.as_of_recorded,
+                    ),
+                    as_of_assessed=request.as_of_assessed,
+                    as_of_recorded=request.as_of_recorded,
+                )
+            )
+            for policy_id in SHADOW_POLICY_IDS
+        ]
+        return payload
 
     def commit_scope_tree(
         self,

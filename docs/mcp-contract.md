@@ -5,12 +5,13 @@ The MCP adapter exposes semantic operations only. It must not expose raw SQL, DD
 The production transport is stdio via `semantic-memory-mcp` (MCP 2024-11-05 newline-delimited JSON-RPC). Tool handlers stay thin translations over services; HTTP MCP transport is not implemented yet.
 
 **Tool surfaces:** `MCP_TOOL_SURFACE=agent` (production default) is the
-compatibility catalog. Production currently advertises **48** tools. The
-Statistics workspace adds three read-only statistics tools (**51**) pending an
-authorized deploy. Isolated Phase 3 clean-break uses `MCP_TOOL_SURFACE=option_b`
-(**22** tools in production; **25** with statistics reads in the workspace). `advanced` / `admin` /
-`all` expand the catalog. Visibility is UX only — capabilities still
-authorize writes. See `docs/mcp-agent-surface.md`.
+compatibility catalog. Production currently advertises **51** tools.
+`get_learning_mastery_as_of` remains the mastery read tool; optional
+`compare_shadow` / `estimation_policy_version` add a read-only experimental
+comparison without adding MCP tools. Isolated Phase 3 clean-break uses
+`MCP_TOOL_SURFACE=option_b`. `advanced` / `admin` / `all` expand the catalog.
+Visibility is UX only — capabilities still authorize writes. See
+`docs/mcp-agent-surface.md`.
 
 ## Read tools
 

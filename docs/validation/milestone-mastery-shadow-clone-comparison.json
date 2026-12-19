@@ -1,0 +1,1079 @@
+{
+  "as_of": "2026-12-19T20:14:55.058968+00:00",
+  "authoritative_policy": "v1_ema_replay",
+  "shadow_policies": [
+    "shadow-likelihood-v0",
+    "shadow-likelihood-v0-independent-binomial",
+    "shadow-likelihood-v0-beta-binomial-d020"
+  ],
+  "items": [
+    {
+      "learning_item_id": "28577df9-5bab-47bf-8f4c-9acf3e80dddf",
+      "target_entity_id": "f491d1c7-cee1-484b-863e-853df37cba39",
+      "ema_current_mastery": "0.6250",
+      "ema_replay": "0.6250",
+      "observed_score": "0.6250",
+      "shadow_default": {
+        "estimation_policy_version": "shadow-likelihood-v0",
+        "authoritative": false,
+        "calibration_status": "uncalibrated",
+        "observed_score": "0.6250",
+        "posterior_mean": "0.5416",
+        "posterior_sd": "0.2492",
+        "credible_interval_95": [
+          "0.0799",
+          "0.9553"
+        ],
+        "probability_above_threshold": "0.1847",
+        "mastery_threshold": "0.8",
+        "effective_weight": "0.9988",
+        "evidence_freshness": "0.9988",
+        "no_evidence": false,
+        "low_estimated_competence": true,
+        "missing_metadata": true,
+        "uninterpreted_fractional": 0,
+        "interpreted_observations": 1,
+        "independent_cluster_count": 1,
+        "repeated_cluster_count": 0,
+        "unknown_cluster_count": 1,
+        "parameter_status": {
+          "guess": "not_applicable",
+          "slip": "policy_assumption",
+          "half_life": "policy_assumption",
+          "prior": "policy_assumption"
+        },
+        "rubric_model": "quasi_binomial",
+        "rubric_overdispersion": null,
+        "readiness": "not_evaluated",
+        "assumptions": {
+          "prior": "Beta(1,1) policy assumption; uncalibrated",
+          "half_life_days": "90 policy assumption; uncalibrated",
+          "unknown_guess": "0 used only when guessing metadata is unknown; not a measured guessing rate",
+          "slip": "0 policy assumption unless observation records slip",
+          "rubric_model": "quasi_binomial",
+          "temporal_discounting": "power likelihood; not a calibrated forgetting model",
+          "difficulty": "recorded when present; unused until calibrated"
+        },
+        "clusters": [
+          {
+            "result_id": "b1846aee-8537-4465-a3ae-9e1ae4a0766a",
+            "assessment_id": "634953e6-544a-455e-bb97-9d45c14dcf29",
+            "cluster_key": null,
+            "cluster_status": "unknown",
+            "question_key": null,
+            "question_version": null,
+            "observation_kind": "rubric",
+            "rubric_criteria": [
+              {
+                "criterion": "integrity_and_RPO_0to2",
+                "score": "1"
+              },
+              {
+                "criterion": "operational_DR_RTO_0to2",
+                "score": "1"
+              },
+              {
+                "criterion": "regional_reliability_0to2",
+                "score": "1"
+              },
+              {
+                "criterion": "cost_security_performance_tradeoffs_0to2",
+                "score": "2"
+              }
+            ],
+            "guess": "0",
+            "guess_provenance": "not_applicable",
+            "slip": "0",
+            "slip_provenance": "policy_assumption",
+            "weight": "0.9988"
+          }
+        ],
+        "uninterpreted": []
+      },
+      "shadow_comparators": {
+        "shadow-likelihood-v0": {
+          "estimation_policy_version": "shadow-likelihood-v0",
+          "authoritative": false,
+          "calibration_status": "uncalibrated",
+          "observed_score": "0.6250",
+          "posterior_mean": "0.5416",
+          "posterior_sd": "0.2492",
+          "credible_interval_95": [
+            "0.0799",
+            "0.9553"
+          ],
+          "probability_above_threshold": "0.1847",
+          "mastery_threshold": "0.8",
+          "effective_weight": "0.9988",
+          "evidence_freshness": "0.9988",
+          "no_evidence": false,
+          "low_estimated_competence": true,
+          "missing_metadata": true,
+          "uninterpreted_fractional": 0,
+          "interpreted_observations": 1,
+          "independent_cluster_count": 1,
+          "repeated_cluster_count": 0,
+          "unknown_cluster_count": 1,
+          "parameter_status": {
+            "guess": "not_applicable",
+            "slip": "policy_assumption",
+            "half_life": "policy_assumption",
+            "prior": "policy_assumption"
+          },
+          "rubric_model": "quasi_binomial",
+          "rubric_overdispersion": null,
+          "readiness": "not_evaluated",
+          "assumptions": {
+            "prior": "Beta(1,1) policy assumption; uncalibrated",
+            "half_life_days": "90 policy assumption; uncalibrated",
+            "unknown_guess": "0 used only when guessing metadata is unknown; not a measured guessing rate",
+            "slip": "0 policy assumption unless observation records slip",
+            "rubric_model": "quasi_binomial",
+            "temporal_discounting": "power likelihood; not a calibrated forgetting model",
+            "difficulty": "recorded when present; unused until calibrated"
+          },
+          "clusters": [
+            {
+              "result_id": "b1846aee-8537-4465-a3ae-9e1ae4a0766a",
+              "assessment_id": "634953e6-544a-455e-bb97-9d45c14dcf29",
+              "cluster_key": null,
+              "cluster_status": "unknown",
+              "question_key": null,
+              "question_version": null,
+              "observation_kind": "rubric",
+              "rubric_criteria": [
+                {
+                  "criterion": "integrity_and_RPO_0to2",
+                  "score": "1"
+                },
+                {
+                  "criterion": "operational_DR_RTO_0to2",
+                  "score": "1"
+                },
+                {
+                  "criterion": "regional_reliability_0to2",
+                  "score": "1"
+                },
+                {
+                  "criterion": "cost_security_performance_tradeoffs_0to2",
+                  "score": "2"
+                }
+              ],
+              "guess": "0",
+              "guess_provenance": "not_applicable",
+              "slip": "0",
+              "slip_provenance": "policy_assumption",
+              "weight": "0.9988"
+            }
+          ],
+          "uninterpreted": []
+        },
+        "shadow-likelihood-v0-independent-binomial": {
+          "estimation_policy_version": "shadow-likelihood-v0-independent-binomial",
+          "authoritative": false,
+          "calibration_status": "uncalibrated",
+          "observed_score": "0.6250",
+          "posterior_mean": "0.6000",
+          "posterior_sd": "0.1478",
+          "credible_interval_95": [
+            "0.2991",
+            "0.8631"
+          ],
+          "probability_above_threshold": "0.0857",
+          "mastery_threshold": "0.8",
+          "effective_weight": "0.9988",
+          "evidence_freshness": "0.9988",
+          "no_evidence": false,
+          "low_estimated_competence": true,
+          "missing_metadata": true,
+          "uninterpreted_fractional": 0,
+          "interpreted_observations": 1,
+          "independent_cluster_count": 1,
+          "repeated_cluster_count": 0,
+          "unknown_cluster_count": 1,
+          "parameter_status": {
+            "guess": "not_applicable",
+            "slip": "policy_assumption",
+            "half_life": "policy_assumption",
+            "prior": "policy_assumption"
+          },
+          "rubric_model": "independent_binomial",
+          "rubric_overdispersion": null,
+          "readiness": "not_evaluated",
+          "assumptions": {
+            "prior": "Beta(1,1) policy assumption; uncalibrated",
+            "half_life_days": "90 policy assumption; uncalibrated",
+            "unknown_guess": "0 used only when guessing metadata is unknown; not a measured guessing rate",
+            "slip": "0 policy assumption unless observation records slip",
+            "rubric_model": "independent_binomial",
+            "temporal_discounting": "power likelihood; not a calibrated forgetting model",
+            "difficulty": "recorded when present; unused until calibrated"
+          },
+          "clusters": [
+            {
+              "result_id": "b1846aee-8537-4465-a3ae-9e1ae4a0766a",
+              "assessment_id": "634953e6-544a-455e-bb97-9d45c14dcf29",
+              "cluster_key": null,
+              "cluster_status": "unknown",
+              "question_key": null,
+              "question_version": null,
+              "observation_kind": "rubric",
+              "rubric_criteria": [
+                {
+                  "criterion": "integrity_and_RPO_0to2",
+                  "score": "1"
+                },
+                {
+                  "criterion": "operational_DR_RTO_0to2",
+                  "score": "1"
+                },
+                {
+                  "criterion": "regional_reliability_0to2",
+                  "score": "1"
+                },
+                {
+                  "criterion": "cost_security_performance_tradeoffs_0to2",
+                  "score": "2"
+                }
+              ],
+              "guess": "0",
+              "guess_provenance": "not_applicable",
+              "slip": "0",
+              "slip_provenance": "policy_assumption",
+              "weight": "0.9988"
+            }
+          ],
+          "uninterpreted": []
+        },
+        "shadow-likelihood-v0-beta-binomial-d020": {
+          "estimation_policy_version": "shadow-likelihood-v0-beta-binomial-d020",
+          "authoritative": false,
+          "calibration_status": "uncalibrated",
+          "observed_score": "0.6250",
+          "posterior_mean": "0.5600",
+          "posterior_sd": "0.1986",
+          "credible_interval_95": [
+            "0.1629",
+            "0.9076"
+          ],
+          "probability_above_threshold": "0.1222",
+          "mastery_threshold": "0.8",
+          "effective_weight": "0.9988",
+          "evidence_freshness": "0.9988",
+          "no_evidence": false,
+          "low_estimated_competence": true,
+          "missing_metadata": true,
+          "uninterpreted_fractional": 0,
+          "interpreted_observations": 1,
+          "independent_cluster_count": 1,
+          "repeated_cluster_count": 0,
+          "unknown_cluster_count": 1,
+          "parameter_status": {
+            "guess": "not_applicable",
+            "slip": "policy_assumption",
+            "half_life": "policy_assumption",
+            "prior": "policy_assumption"
+          },
+          "rubric_model": "beta_binomial",
+          "rubric_overdispersion": "0.20",
+          "readiness": "not_evaluated",
+          "assumptions": {
+            "prior": "Beta(1,1) policy assumption; uncalibrated",
+            "half_life_days": "90 policy assumption; uncalibrated",
+            "unknown_guess": "0 used only when guessing metadata is unknown; not a measured guessing rate",
+            "slip": "0 policy assumption unless observation records slip",
+            "rubric_model": "beta_binomial",
+            "temporal_discounting": "power likelihood; not a calibrated forgetting model",
+            "difficulty": "recorded when present; unused until calibrated"
+          },
+          "clusters": [
+            {
+              "result_id": "b1846aee-8537-4465-a3ae-9e1ae4a0766a",
+              "assessment_id": "634953e6-544a-455e-bb97-9d45c14dcf29",
+              "cluster_key": null,
+              "cluster_status": "unknown",
+              "question_key": null,
+              "question_version": null,
+              "observation_kind": "rubric",
+              "rubric_criteria": [
+                {
+                  "criterion": "integrity_and_RPO_0to2",
+                  "score": "1"
+                },
+                {
+                  "criterion": "operational_DR_RTO_0to2",
+                  "score": "1"
+                },
+                {
+                  "criterion": "regional_reliability_0to2",
+                  "score": "1"
+                },
+                {
+                  "criterion": "cost_security_performance_tradeoffs_0to2",
+                  "score": "2"
+                }
+              ],
+              "guess": "0",
+              "guess_provenance": "not_applicable",
+              "slip": "0",
+              "slip_provenance": "policy_assumption",
+              "weight": "0.9988"
+            }
+          ],
+          "uninterpreted": []
+        }
+      },
+      "ema_minus_shadow_mean": "0.0834"
+    },
+    {
+      "learning_item_id": "9f157a78-d807-4760-bba6-ee6af965df75",
+      "target_entity_id": "2f4a6c38-b1e6-43e7-9a55-4e4d2a49fa26",
+      "ema_current_mastery": "1.0000",
+      "ema_replay": "1.0000",
+      "observed_score": "1.0000",
+      "shadow_default": {
+        "estimation_policy_version": "shadow-likelihood-v0",
+        "authoritative": false,
+        "calibration_status": "uncalibrated",
+        "observed_score": "1.0000",
+        "posterior_mean": "0.6001",
+        "posterior_sd": "0.2711",
+        "credible_interval_95": [
+          "0.0575",
+          "0.9843"
+        ],
+        "probability_above_threshold": "0.2959",
+        "mastery_threshold": "0.8",
+        "effective_weight": "0.9990",
+        "evidence_freshness": "0.9990",
+        "no_evidence": false,
+        "low_estimated_competence": true,
+        "missing_metadata": true,
+        "uninterpreted_fractional": 0,
+        "interpreted_observations": 1,
+        "independent_cluster_count": 1,
+        "repeated_cluster_count": 0,
+        "unknown_cluster_count": 0,
+        "parameter_status": {
+          "guess": "design_derived",
+          "slip": "policy_assumption",
+          "half_life": "policy_assumption",
+          "prior": "policy_assumption"
+        },
+        "rubric_model": "quasi_binomial",
+        "rubric_overdispersion": null,
+        "readiness": "not_evaluated",
+        "assumptions": {
+          "prior": "Beta(1,1) policy assumption; uncalibrated",
+          "half_life_days": "90 policy assumption; uncalibrated",
+          "unknown_guess": "0 used only when guessing metadata is unknown; not a measured guessing rate",
+          "slip": "0 policy assumption unless observation records slip",
+          "rubric_model": "quasi_binomial",
+          "temporal_discounting": "power likelihood; not a calibrated forgetting model",
+          "difficulty": "recorded when present; unused until calibrated"
+        },
+        "clusters": [
+          {
+            "result_id": "f7cc3684-48e6-490c-8871-e266f5dfc1e5",
+            "assessment_id": "716e4860-68ef-457e-93d4-17dc35a029b9",
+            "cluster_key": "9f157a78-d807-4760-bba6-ee6af965df75:Q2:unversioned",
+            "cluster_status": "known",
+            "question_key": "Q2",
+            "question_version": null,
+            "observation_kind": "binary",
+            "rubric_criteria": [],
+            "guess": "0.25",
+            "guess_provenance": "design_derived",
+            "slip": "0",
+            "slip_provenance": "policy_assumption",
+            "weight": "0.9990"
+          }
+        ],
+        "uninterpreted": []
+      },
+      "shadow_comparators": {
+        "shadow-likelihood-v0": {
+          "estimation_policy_version": "shadow-likelihood-v0",
+          "authoritative": false,
+          "calibration_status": "uncalibrated",
+          "observed_score": "1.0000",
+          "posterior_mean": "0.6001",
+          "posterior_sd": "0.2711",
+          "credible_interval_95": [
+            "0.0575",
+            "0.9843"
+          ],
+          "probability_above_threshold": "0.2959",
+          "mastery_threshold": "0.8",
+          "effective_weight": "0.9990",
+          "evidence_freshness": "0.9990",
+          "no_evidence": false,
+          "low_estimated_competence": true,
+          "missing_metadata": true,
+          "uninterpreted_fractional": 0,
+          "interpreted_observations": 1,
+          "independent_cluster_count": 1,
+          "repeated_cluster_count": 0,
+          "unknown_cluster_count": 0,
+          "parameter_status": {
+            "guess": "design_derived",
+            "slip": "policy_assumption",
+            "half_life": "policy_assumption",
+            "prior": "policy_assumption"
+          },
+          "rubric_model": "quasi_binomial",
+          "rubric_overdispersion": null,
+          "readiness": "not_evaluated",
+          "assumptions": {
+            "prior": "Beta(1,1) policy assumption; uncalibrated",
+            "half_life_days": "90 policy assumption; uncalibrated",
+            "unknown_guess": "0 used only when guessing metadata is unknown; not a measured guessing rate",
+            "slip": "0 policy assumption unless observation records slip",
+            "rubric_model": "quasi_binomial",
+            "temporal_discounting": "power likelihood; not a calibrated forgetting model",
+            "difficulty": "recorded when present; unused until calibrated"
+          },
+          "clusters": [
+            {
+              "result_id": "f7cc3684-48e6-490c-8871-e266f5dfc1e5",
+              "assessment_id": "716e4860-68ef-457e-93d4-17dc35a029b9",
+              "cluster_key": "9f157a78-d807-4760-bba6-ee6af965df75:Q2:unversioned",
+              "cluster_status": "known",
+              "question_key": "Q2",
+              "question_version": null,
+              "observation_kind": "binary",
+              "rubric_criteria": [],
+              "guess": "0.25",
+              "guess_provenance": "design_derived",
+              "slip": "0",
+              "slip_provenance": "policy_assumption",
+              "weight": "0.9990"
+            }
+          ],
+          "uninterpreted": []
+        },
+        "shadow-likelihood-v0-independent-binomial": {
+          "estimation_policy_version": "shadow-likelihood-v0-independent-binomial",
+          "authoritative": false,
+          "calibration_status": "uncalibrated",
+          "observed_score": "1.0000",
+          "posterior_mean": "0.6001",
+          "posterior_sd": "0.2711",
+          "credible_interval_95": [
+            "0.0575",
+            "0.9843"
+          ],
+          "probability_above_threshold": "0.2959",
+          "mastery_threshold": "0.8",
+          "effective_weight": "0.9990",
+          "evidence_freshness": "0.9990",
+          "no_evidence": false,
+          "low_estimated_competence": true,
+          "missing_metadata": true,
+          "uninterpreted_fractional": 0,
+          "interpreted_observations": 1,
+          "independent_cluster_count": 1,
+          "repeated_cluster_count": 0,
+          "unknown_cluster_count": 0,
+          "parameter_status": {
+            "guess": "design_derived",
+            "slip": "policy_assumption",
+            "half_life": "policy_assumption",
+            "prior": "policy_assumption"
+          },
+          "rubric_model": "independent_binomial",
+          "rubric_overdispersion": null,
+          "readiness": "not_evaluated",
+          "assumptions": {
+            "prior": "Beta(1,1) policy assumption; uncalibrated",
+            "half_life_days": "90 policy assumption; uncalibrated",
+            "unknown_guess": "0 used only when guessing metadata is unknown; not a measured guessing rate",
+            "slip": "0 policy assumption unless observation records slip",
+            "rubric_model": "independent_binomial",
+            "temporal_discounting": "power likelihood; not a calibrated forgetting model",
+            "difficulty": "recorded when present; unused until calibrated"
+          },
+          "clusters": [
+            {
+              "result_id": "f7cc3684-48e6-490c-8871-e266f5dfc1e5",
+              "assessment_id": "716e4860-68ef-457e-93d4-17dc35a029b9",
+              "cluster_key": "9f157a78-d807-4760-bba6-ee6af965df75:Q2:unversioned",
+              "cluster_status": "known",
+              "question_key": "Q2",
+              "question_version": null,
+              "observation_kind": "binary",
+              "rubric_criteria": [],
+              "guess": "0.25",
+              "guess_provenance": "design_derived",
+              "slip": "0",
+              "slip_provenance": "policy_assumption",
+              "weight": "0.9990"
+            }
+          ],
+          "uninterpreted": []
+        },
+        "shadow-likelihood-v0-beta-binomial-d020": {
+          "estimation_policy_version": "shadow-likelihood-v0-beta-binomial-d020",
+          "authoritative": false,
+          "calibration_status": "uncalibrated",
+          "observed_score": "1.0000",
+          "posterior_mean": "0.6001",
+          "posterior_sd": "0.2711",
+          "credible_interval_95": [
+            "0.0575",
+            "0.9843"
+          ],
+          "probability_above_threshold": "0.2959",
+          "mastery_threshold": "0.8",
+          "effective_weight": "0.9990",
+          "evidence_freshness": "0.9990",
+          "no_evidence": false,
+          "low_estimated_competence": true,
+          "missing_metadata": true,
+          "uninterpreted_fractional": 0,
+          "interpreted_observations": 1,
+          "independent_cluster_count": 1,
+          "repeated_cluster_count": 0,
+          "unknown_cluster_count": 0,
+          "parameter_status": {
+            "guess": "design_derived",
+            "slip": "policy_assumption",
+            "half_life": "policy_assumption",
+            "prior": "policy_assumption"
+          },
+          "rubric_model": "beta_binomial",
+          "rubric_overdispersion": "0.20",
+          "readiness": "not_evaluated",
+          "assumptions": {
+            "prior": "Beta(1,1) policy assumption; uncalibrated",
+            "half_life_days": "90 policy assumption; uncalibrated",
+            "unknown_guess": "0 used only when guessing metadata is unknown; not a measured guessing rate",
+            "slip": "0 policy assumption unless observation records slip",
+            "rubric_model": "beta_binomial",
+            "temporal_discounting": "power likelihood; not a calibrated forgetting model",
+            "difficulty": "recorded when present; unused until calibrated"
+          },
+          "clusters": [
+            {
+              "result_id": "f7cc3684-48e6-490c-8871-e266f5dfc1e5",
+              "assessment_id": "716e4860-68ef-457e-93d4-17dc35a029b9",
+              "cluster_key": "9f157a78-d807-4760-bba6-ee6af965df75:Q2:unversioned",
+              "cluster_status": "known",
+              "question_key": "Q2",
+              "question_version": null,
+              "observation_kind": "binary",
+              "rubric_criteria": [],
+              "guess": "0.25",
+              "guess_provenance": "design_derived",
+              "slip": "0",
+              "slip_provenance": "policy_assumption",
+              "weight": "0.9990"
+            }
+          ],
+          "uninterpreted": []
+        }
+      },
+      "ema_minus_shadow_mean": "0.3999"
+    },
+    {
+      "learning_item_id": "b5ed8793-4fb8-4a9b-a25f-27371f7826b2",
+      "target_entity_id": "2bb22214-7c60-4aa8-8866-37078a254bdc",
+      "ema_current_mastery": "1.0000",
+      "ema_replay": "1.0000",
+      "observed_score": "1.0000",
+      "shadow_default": {
+        "estimation_policy_version": "shadow-likelihood-v0",
+        "authoritative": false,
+        "calibration_status": "uncalibrated",
+        "observed_score": "1.0000",
+        "posterior_mean": "0.6001",
+        "posterior_sd": "0.2711",
+        "credible_interval_95": [
+          "0.0575",
+          "0.9843"
+        ],
+        "probability_above_threshold": "0.2959",
+        "mastery_threshold": "0.8",
+        "effective_weight": "0.9990",
+        "evidence_freshness": "0.9990",
+        "no_evidence": false,
+        "low_estimated_competence": true,
+        "missing_metadata": true,
+        "uninterpreted_fractional": 0,
+        "interpreted_observations": 1,
+        "independent_cluster_count": 1,
+        "repeated_cluster_count": 0,
+        "unknown_cluster_count": 0,
+        "parameter_status": {
+          "guess": "design_derived",
+          "slip": "policy_assumption",
+          "half_life": "policy_assumption",
+          "prior": "policy_assumption"
+        },
+        "rubric_model": "quasi_binomial",
+        "rubric_overdispersion": null,
+        "readiness": "not_evaluated",
+        "assumptions": {
+          "prior": "Beta(1,1) policy assumption; uncalibrated",
+          "half_life_days": "90 policy assumption; uncalibrated",
+          "unknown_guess": "0 used only when guessing metadata is unknown; not a measured guessing rate",
+          "slip": "0 policy assumption unless observation records slip",
+          "rubric_model": "quasi_binomial",
+          "temporal_discounting": "power likelihood; not a calibrated forgetting model",
+          "difficulty": "recorded when present; unused until calibrated"
+        },
+        "clusters": [
+          {
+            "result_id": "fbda98aa-5ad8-4bbc-a0ad-726cf180f752",
+            "assessment_id": "716e4860-68ef-457e-93d4-17dc35a029b9",
+            "cluster_key": "b5ed8793-4fb8-4a9b-a25f-27371f7826b2:Q1:unversioned",
+            "cluster_status": "known",
+            "question_key": "Q1",
+            "question_version": null,
+            "observation_kind": "binary",
+            "rubric_criteria": [],
+            "guess": "0.25",
+            "guess_provenance": "design_derived",
+            "slip": "0",
+            "slip_provenance": "policy_assumption",
+            "weight": "0.9990"
+          }
+        ],
+        "uninterpreted": []
+      },
+      "shadow_comparators": {
+        "shadow-likelihood-v0": {
+          "estimation_policy_version": "shadow-likelihood-v0",
+          "authoritative": false,
+          "calibration_status": "uncalibrated",
+          "observed_score": "1.0000",
+          "posterior_mean": "0.6001",
+          "posterior_sd": "0.2711",
+          "credible_interval_95": [
+            "0.0575",
+            "0.9843"
+          ],
+          "probability_above_threshold": "0.2959",
+          "mastery_threshold": "0.8",
+          "effective_weight": "0.9990",
+          "evidence_freshness": "0.9990",
+          "no_evidence": false,
+          "low_estimated_competence": true,
+          "missing_metadata": true,
+          "uninterpreted_fractional": 0,
+          "interpreted_observations": 1,
+          "independent_cluster_count": 1,
+          "repeated_cluster_count": 0,
+          "unknown_cluster_count": 0,
+          "parameter_status": {
+            "guess": "design_derived",
+            "slip": "policy_assumption",
+            "half_life": "policy_assumption",
+            "prior": "policy_assumption"
+          },
+          "rubric_model": "quasi_binomial",
+          "rubric_overdispersion": null,
+          "readiness": "not_evaluated",
+          "assumptions": {
+            "prior": "Beta(1,1) policy assumption; uncalibrated",
+            "half_life_days": "90 policy assumption; uncalibrated",
+            "unknown_guess": "0 used only when guessing metadata is unknown; not a measured guessing rate",
+            "slip": "0 policy assumption unless observation records slip",
+            "rubric_model": "quasi_binomial",
+            "temporal_discounting": "power likelihood; not a calibrated forgetting model",
+            "difficulty": "recorded when present; unused until calibrated"
+          },
+          "clusters": [
+            {
+              "result_id": "fbda98aa-5ad8-4bbc-a0ad-726cf180f752",
+              "assessment_id": "716e4860-68ef-457e-93d4-17dc35a029b9",
+              "cluster_key": "b5ed8793-4fb8-4a9b-a25f-27371f7826b2:Q1:unversioned",
+              "cluster_status": "known",
+              "question_key": "Q1",
+              "question_version": null,
+              "observation_kind": "binary",
+              "rubric_criteria": [],
+              "guess": "0.25",
+              "guess_provenance": "design_derived",
+              "slip": "0",
+              "slip_provenance": "policy_assumption",
+              "weight": "0.9990"
+            }
+          ],
+          "uninterpreted": []
+        },
+        "shadow-likelihood-v0-independent-binomial": {
+          "estimation_policy_version": "shadow-likelihood-v0-independent-binomial",
+          "authoritative": false,
+          "calibration_status": "uncalibrated",
+          "observed_score": "1.0000",
+          "posterior_mean": "0.6001",
+          "posterior_sd": "0.2711",
+          "credible_interval_95": [
+            "0.0575",
+            "0.9843"
+          ],
+          "probability_above_threshold": "0.2959",
+          "mastery_threshold": "0.8",
+          "effective_weight": "0.9990",
+          "evidence_freshness": "0.9990",
+          "no_evidence": false,
+          "low_estimated_competence": true,
+          "missing_metadata": true,
+          "uninterpreted_fractional": 0,
+          "interpreted_observations": 1,
+          "independent_cluster_count": 1,
+          "repeated_cluster_count": 0,
+          "unknown_cluster_count": 0,
+          "parameter_status": {
+            "guess": "design_derived",
+            "slip": "policy_assumption",
+            "half_life": "policy_assumption",
+            "prior": "policy_assumption"
+          },
+          "rubric_model": "independent_binomial",
+          "rubric_overdispersion": null,
+          "readiness": "not_evaluated",
+          "assumptions": {
+            "prior": "Beta(1,1) policy assumption; uncalibrated",
+            "half_life_days": "90 policy assumption; uncalibrated",
+            "unknown_guess": "0 used only when guessing metadata is unknown; not a measured guessing rate",
+            "slip": "0 policy assumption unless observation records slip",
+            "rubric_model": "independent_binomial",
+            "temporal_discounting": "power likelihood; not a calibrated forgetting model",
+            "difficulty": "recorded when present; unused until calibrated"
+          },
+          "clusters": [
+            {
+              "result_id": "fbda98aa-5ad8-4bbc-a0ad-726cf180f752",
+              "assessment_id": "716e4860-68ef-457e-93d4-17dc35a029b9",
+              "cluster_key": "b5ed8793-4fb8-4a9b-a25f-27371f7826b2:Q1:unversioned",
+              "cluster_status": "known",
+              "question_key": "Q1",
+              "question_version": null,
+              "observation_kind": "binary",
+              "rubric_criteria": [],
+              "guess": "0.25",
+              "guess_provenance": "design_derived",
+              "slip": "0",
+              "slip_provenance": "policy_assumption",
+              "weight": "0.9990"
+            }
+          ],
+          "uninterpreted": []
+        },
+        "shadow-likelihood-v0-beta-binomial-d020": {
+          "estimation_policy_version": "shadow-likelihood-v0-beta-binomial-d020",
+          "authoritative": false,
+          "calibration_status": "uncalibrated",
+          "observed_score": "1.0000",
+          "posterior_mean": "0.6001",
+          "posterior_sd": "0.2711",
+          "credible_interval_95": [
+            "0.0575",
+            "0.9843"
+          ],
+          "probability_above_threshold": "0.2959",
+          "mastery_threshold": "0.8",
+          "effective_weight": "0.9990",
+          "evidence_freshness": "0.9990",
+          "no_evidence": false,
+          "low_estimated_competence": true,
+          "missing_metadata": true,
+          "uninterpreted_fractional": 0,
+          "interpreted_observations": 1,
+          "independent_cluster_count": 1,
+          "repeated_cluster_count": 0,
+          "unknown_cluster_count": 0,
+          "parameter_status": {
+            "guess": "design_derived",
+            "slip": "policy_assumption",
+            "half_life": "policy_assumption",
+            "prior": "policy_assumption"
+          },
+          "rubric_model": "beta_binomial",
+          "rubric_overdispersion": "0.20",
+          "readiness": "not_evaluated",
+          "assumptions": {
+            "prior": "Beta(1,1) policy assumption; uncalibrated",
+            "half_life_days": "90 policy assumption; uncalibrated",
+            "unknown_guess": "0 used only when guessing metadata is unknown; not a measured guessing rate",
+            "slip": "0 policy assumption unless observation records slip",
+            "rubric_model": "beta_binomial",
+            "temporal_discounting": "power likelihood; not a calibrated forgetting model",
+            "difficulty": "recorded when present; unused until calibrated"
+          },
+          "clusters": [
+            {
+              "result_id": "fbda98aa-5ad8-4bbc-a0ad-726cf180f752",
+              "assessment_id": "716e4860-68ef-457e-93d4-17dc35a029b9",
+              "cluster_key": "b5ed8793-4fb8-4a9b-a25f-27371f7826b2:Q1:unversioned",
+              "cluster_status": "known",
+              "question_key": "Q1",
+              "question_version": null,
+              "observation_kind": "binary",
+              "rubric_criteria": [],
+              "guess": "0.25",
+              "guess_provenance": "design_derived",
+              "slip": "0",
+              "slip_provenance": "policy_assumption",
+              "weight": "0.9990"
+            }
+          ],
+          "uninterpreted": []
+        }
+      },
+      "ema_minus_shadow_mean": "0.3999"
+    },
+    {
+      "learning_item_id": "db81c478-c08c-4f44-8589-ca3ef484b7bf",
+      "target_entity_id": "c992f446-ed42-4c6b-98e1-2a8ce17adf85",
+      "ema_current_mastery": "0.0000",
+      "ema_replay": "0.0000",
+      "observed_score": "0.0000",
+      "shadow_default": {
+        "estimation_policy_version": "shadow-likelihood-v0",
+        "authoritative": false,
+        "calibration_status": "uncalibrated",
+        "observed_score": "0.0000",
+        "posterior_mean": "0.3331",
+        "posterior_sd": "0.2359",
+        "credible_interval_95": [
+          "0.0126",
+          "0.8420"
+        ],
+        "probability_above_threshold": "0.0401",
+        "mastery_threshold": "0.8",
+        "effective_weight": "0.9990",
+        "evidence_freshness": "0.9990",
+        "no_evidence": false,
+        "low_estimated_competence": true,
+        "missing_metadata": true,
+        "uninterpreted_fractional": 0,
+        "interpreted_observations": 1,
+        "independent_cluster_count": 1,
+        "repeated_cluster_count": 0,
+        "unknown_cluster_count": 0,
+        "parameter_status": {
+          "guess": "design_derived",
+          "slip": "policy_assumption",
+          "half_life": "policy_assumption",
+          "prior": "policy_assumption"
+        },
+        "rubric_model": "quasi_binomial",
+        "rubric_overdispersion": null,
+        "readiness": "not_evaluated",
+        "assumptions": {
+          "prior": "Beta(1,1) policy assumption; uncalibrated",
+          "half_life_days": "90 policy assumption; uncalibrated",
+          "unknown_guess": "0 used only when guessing metadata is unknown; not a measured guessing rate",
+          "slip": "0 policy assumption unless observation records slip",
+          "rubric_model": "quasi_binomial",
+          "temporal_discounting": "power likelihood; not a calibrated forgetting model",
+          "difficulty": "recorded when present; unused until calibrated"
+        },
+        "clusters": [
+          {
+            "result_id": "3aeb058a-5194-4e7f-bb6e-6ca735f47943",
+            "assessment_id": "716e4860-68ef-457e-93d4-17dc35a029b9",
+            "cluster_key": "db81c478-c08c-4f44-8589-ca3ef484b7bf:Q3:unversioned",
+            "cluster_status": "known",
+            "question_key": "Q3",
+            "question_version": null,
+            "observation_kind": "binary",
+            "rubric_criteria": [],
+            "guess": "0.25",
+            "guess_provenance": "design_derived",
+            "slip": "0",
+            "slip_provenance": "policy_assumption",
+            "weight": "0.9990"
+          }
+        ],
+        "uninterpreted": []
+      },
+      "shadow_comparators": {
+        "shadow-likelihood-v0": {
+          "estimation_policy_version": "shadow-likelihood-v0",
+          "authoritative": false,
+          "calibration_status": "uncalibrated",
+          "observed_score": "0.0000",
+          "posterior_mean": "0.3331",
+          "posterior_sd": "0.2359",
+          "credible_interval_95": [
+            "0.0126",
+            "0.8420"
+          ],
+          "probability_above_threshold": "0.0401",
+          "mastery_threshold": "0.8",
+          "effective_weight": "0.9990",
+          "evidence_freshness": "0.9990",
+          "no_evidence": false,
+          "low_estimated_competence": true,
+          "missing_metadata": true,
+          "uninterpreted_fractional": 0,
+          "interpreted_observations": 1,
+          "independent_cluster_count": 1,
+          "repeated_cluster_count": 0,
+          "unknown_cluster_count": 0,
+          "parameter_status": {
+            "guess": "design_derived",
+            "slip": "policy_assumption",
+            "half_life": "policy_assumption",
+            "prior": "policy_assumption"
+          },
+          "rubric_model": "quasi_binomial",
+          "rubric_overdispersion": null,
+          "readiness": "not_evaluated",
+          "assumptions": {
+            "prior": "Beta(1,1) policy assumption; uncalibrated",
+            "half_life_days": "90 policy assumption; uncalibrated",
+            "unknown_guess": "0 used only when guessing metadata is unknown; not a measured guessing rate",
+            "slip": "0 policy assumption unless observation records slip",
+            "rubric_model": "quasi_binomial",
+            "temporal_discounting": "power likelihood; not a calibrated forgetting model",
+            "difficulty": "recorded when present; unused until calibrated"
+          },
+          "clusters": [
+            {
+              "result_id": "3aeb058a-5194-4e7f-bb6e-6ca735f47943",
+              "assessment_id": "716e4860-68ef-457e-93d4-17dc35a029b9",
+              "cluster_key": "db81c478-c08c-4f44-8589-ca3ef484b7bf:Q3:unversioned",
+              "cluster_status": "known",
+              "question_key": "Q3",
+              "question_version": null,
+              "observation_kind": "binary",
+              "rubric_criteria": [],
+              "guess": "0.25",
+              "guess_provenance": "design_derived",
+              "slip": "0",
+              "slip_provenance": "policy_assumption",
+              "weight": "0.9990"
+            }
+          ],
+          "uninterpreted": []
+        },
+        "shadow-likelihood-v0-independent-binomial": {
+          "estimation_policy_version": "shadow-likelihood-v0-independent-binomial",
+          "authoritative": false,
+          "calibration_status": "uncalibrated",
+          "observed_score": "0.0000",
+          "posterior_mean": "0.3331",
+          "posterior_sd": "0.2359",
+          "credible_interval_95": [
+            "0.0126",
+            "0.8420"
+          ],
+          "probability_above_threshold": "0.0401",
+          "mastery_threshold": "0.8",
+          "effective_weight": "0.9990",
+          "evidence_freshness": "0.9990",
+          "no_evidence": false,
+          "low_estimated_competence": true,
+          "missing_metadata": true,
+          "uninterpreted_fractional": 0,
+          "interpreted_observations": 1,
+          "independent_cluster_count": 1,
+          "repeated_cluster_count": 0,
+          "unknown_cluster_count": 0,
+          "parameter_status": {
+            "guess": "design_derived",
+            "slip": "policy_assumption",
+            "half_life": "policy_assumption",
+            "prior": "policy_assumption"
+          },
+          "rubric_model": "independent_binomial",
+          "rubric_overdispersion": null,
+          "readiness": "not_evaluated",
+          "assumptions": {
+            "prior": "Beta(1,1) policy assumption; uncalibrated",
+            "half_life_days": "90 policy assumption; uncalibrated",
+            "unknown_guess": "0 used only when guessing metadata is unknown; not a measured guessing rate",
+            "slip": "0 policy assumption unless observation records slip",
+            "rubric_model": "independent_binomial",
+            "temporal_discounting": "power likelihood; not a calibrated forgetting model",
+            "difficulty": "recorded when present; unused until calibrated"
+          },
+          "clusters": [
+            {
+              "result_id": "3aeb058a-5194-4e7f-bb6e-6ca735f47943",
+              "assessment_id": "716e4860-68ef-457e-93d4-17dc35a029b9",
+              "cluster_key": "db81c478-c08c-4f44-8589-ca3ef484b7bf:Q3:unversioned",
+              "cluster_status": "known",
+              "question_key": "Q3",
+              "question_version": null,
+              "observation_kind": "binary",
+              "rubric_criteria": [],
+              "guess": "0.25",
+              "guess_provenance": "design_derived",
+              "slip": "0",
+              "slip_provenance": "policy_assumption",
+              "weight": "0.9990"
+            }
+          ],
+          "uninterpreted": []
+        },
+        "shadow-likelihood-v0-beta-binomial-d020": {
+          "estimation_policy_version": "shadow-likelihood-v0-beta-binomial-d020",
+          "authoritative": false,
+          "calibration_status": "uncalibrated",
+          "observed_score": "0.0000",
+          "posterior_mean": "0.3331",
+          "posterior_sd": "0.2359",
+          "credible_interval_95": [
+            "0.0126",
+            "0.8420"
+          ],
+          "probability_above_threshold": "0.0401",
+          "mastery_threshold": "0.8",
+          "effective_weight": "0.9990",
+          "evidence_freshness": "0.9990",
+          "no_evidence": false,
+          "low_estimated_competence": true,
+          "missing_metadata": true,
+          "uninterpreted_fractional": 0,
+          "interpreted_observations": 1,
+          "independent_cluster_count": 1,
+          "repeated_cluster_count": 0,
+          "unknown_cluster_count": 0,
+          "parameter_status": {
+            "guess": "design_derived",
+            "slip": "policy_assumption",
+            "half_life": "policy_assumption",
+            "prior": "policy_assumption"
+          },
+          "rubric_model": "beta_binomial",
+          "rubric_overdispersion": "0.20",
+          "readiness": "not_evaluated",
+          "assumptions": {
+            "prior": "Beta(1,1) policy assumption; uncalibrated",
+            "half_life_days": "90 policy assumption; uncalibrated",
+            "unknown_guess": "0 used only when guessing metadata is unknown; not a measured guessing rate",
+            "slip": "0 policy assumption unless observation records slip",
+            "rubric_model": "beta_binomial",
+            "temporal_discounting": "power likelihood; not a calibrated forgetting model",
+            "difficulty": "recorded when present; unused until calibrated"
+          },
+          "clusters": [
+            {
+              "result_id": "3aeb058a-5194-4e7f-bb6e-6ca735f47943",
+              "assessment_id": "716e4860-68ef-457e-93d4-17dc35a029b9",
+              "cluster_key": "db81c478-c08c-4f44-8589-ca3ef484b7bf:Q3:unversioned",
+              "cluster_status": "known",
+              "question_key": "Q3",
+              "question_version": null,
+              "observation_kind": "binary",
+              "rubric_criteria": [],
+              "guess": "0.25",
+              "guess_provenance": "design_derived",
+              "slip": "0",
+              "slip_provenance": "policy_assumption",
+              "weight": "0.9990"
+            }
+          ],
+          "uninterpreted": []
+        }
+      },
+      "ema_minus_shadow_mean": "-0.3331"
+    }
+  ]
+}

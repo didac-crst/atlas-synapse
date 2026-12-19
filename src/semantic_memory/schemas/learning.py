@@ -251,3 +251,18 @@ class GetLearningMasteryAsOfRequest(LearningReadRequest):
     learning_item_id: uuid.UUID
     as_of_assessed: datetime | None = None
     as_of_recorded: datetime | None = None
+    estimation_policy_version: str | None = Field(
+        default=None,
+        description=(
+            "Optional estimator selector. Omit to keep the historical EMA response. "
+            "Use v1_ema_replay for the authoritative policy, or a named shadow policy "
+            "to include an experimental comparison. Shadow results are not authoritative."
+        ),
+    )
+    compare_shadow: bool = Field(
+        default=False,
+        description=(
+            "When true, include the default shadow-likelihood-v0 comparison beside "
+            "the authoritative EMA result. Does not persist mastery or change readiness."
+        ),
+    )
