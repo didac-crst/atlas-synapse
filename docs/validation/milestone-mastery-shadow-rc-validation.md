@@ -2,9 +2,9 @@
 
 **Date:** 2026-12-19  
 **Parent production revision:** `ceb1caa11d29fa7381f8e34abf27e46ad6325db0`  
-**Frozen revision:** `14efb0413e664218aec462a5ae385bdfd77bef81`  
+**Implementation revision:** `14efb0413e664218aec462a5ae385bdfd77bef81`  
 **Branch:** `rc/mastery-shadow-2026-12-19`  
-**Tag:** `rc-mastery-shadow-2026-12-19`  
+**Tag:** annotated `rc-mastery-shadow-2026-12-19` on the freeze-identity commit  
 **Production deploy:** not authorized  
 **Authoritative estimator:** `v1_ema_replay` unchanged  
 **Clean-break:** unauthorized

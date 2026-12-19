@@ -6,7 +6,7 @@
 
 ## Candidate
 
-Shadow-mode RC `14efb0413e664218aec462a5ae385bdfd77bef81` / `rc-mastery-shadow-2026-12-19`, based on production `ceb1caa`. No schema migration. Catalogue remains 51. EMA remains authoritative.
+Shadow-mode RC tag `rc-mastery-shadow-2026-12-19`, implementation `14efb0413e664218aec462a5ae385bdfd77bef81`, based on production `ceb1caa`. No schema migration. Catalogue remains 51. EMA remains authoritative.
 
 ## What a later deploy would change
 
