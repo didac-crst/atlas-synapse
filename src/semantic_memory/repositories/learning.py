@@ -147,6 +147,17 @@ class LearningRepository:
             ).all()
         )
 
+    def list_results_for_assessment(
+        self, assessment_id: uuid.UUID
+    ) -> list[LearningAssessmentResult]:
+        return list(
+            self._session.scalars(
+                select(LearningAssessmentResult)
+                .where(LearningAssessmentResult.assessment_id == assessment_id)
+                .order_by(LearningAssessmentResult.id)
+            ).all()
+        )
+
     def list_results_for_item(self, learning_item_id: uuid.UUID) -> list[LearningAssessmentResult]:
         return list(
             self._session.scalars(
@@ -202,6 +213,7 @@ class LearningRepository:
         duplicate_weight_mode: str = "sum",
         source_id: uuid.UUID | None = None,
         published_at: datetime | None = None,
+        curriculum_coverage: str = "partial",
     ) -> LearningScope:
         row = self.get_scope(scope_id)
         if row is None:
@@ -214,6 +226,7 @@ class LearningRepository:
                 duplicate_weight_mode=duplicate_weight_mode,
                 source_id=source_id,
                 published_at=published_at,
+                curriculum_coverage=curriculum_coverage,
             )
             self._session.add(row)
         else:
@@ -224,6 +237,7 @@ class LearningRepository:
             row.duplicate_weight_mode = duplicate_weight_mode
             row.source_id = source_id
             row.published_at = published_at
+            row.curriculum_coverage = curriculum_coverage
         self._session.flush()
         return row
 

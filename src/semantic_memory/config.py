@@ -259,6 +259,15 @@ class Settings(BaseSettings):
             "(e.g. Trim reading the owner principal). Empty = only self."
         ),
     )
+    learning_delegate_actor_keys: list[str] = Field(
+        default_factory=list,
+        alias="LEARNING_DELEGATE_ACTOR_KEYS",
+        description=(
+            "Actor keys allowed to read/write learner-scoped Learning resources "
+            "for any learner (e.g. ChatGPT as primary learning agent). Empty = "
+            "only learner:{entity_id} or admin. Does not grant admin."
+        ),
+    )
     mutation_worker_poll_seconds: float = Field(
         default=2.0, alias="MUTATION_WORKER_POLL_SECONDS", ge=0.2, le=60.0
     )

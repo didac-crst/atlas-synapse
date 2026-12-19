@@ -5,13 +5,12 @@ The MCP adapter exposes semantic operations only. It must not expose raw SQL, DD
 The production transport is stdio via `semantic-memory-mcp` (MCP 2024-11-05 newline-delimited JSON-RPC). Tool handlers stay thin translations over services; HTTP MCP transport is not implemented yet.
 
 **Tool surfaces:** `MCP_TOOL_SURFACE=agent` (production default) is the
-compatibility catalog (**31** tools: legacy writes plus `stage_changes` /
-`get_changeset` / `commit_changes`). Isolated Phase 3 clean-break uses
-`MCP_TOOL_SURFACE=option_b` (**22** tools: reads, draft ontology review,
-TimeEvents, and prepare/commit). `advanced` / `admin` / `all` expand the
-catalog. Visibility is UX only — capabilities still authorize writes. See
-`docs/mcp-agent-surface.md`. Production ChatGPT still runs a stale ~22-tool
-image until an authorized refresh.
+compatibility catalog (**48** tools: legacy writes, `stage_changes` /
+`get_changeset` / `commit_changes`, and 17 Learning tools). Isolated Phase 3
+clean-break uses `MCP_TOOL_SURFACE=option_b` (**22** tools: reads, draft
+ontology review, TimeEvents, and prepare/commit). `advanced` / `admin` /
+`all` expand the catalog. Visibility is UX only — capabilities still
+authorize writes. See `docs/mcp-agent-surface.md`.
 
 ## Read tools
 
@@ -154,7 +153,12 @@ Single `assert_statement` returns `outcome=CLARIFY` with `subject_identity` / `o
 
 ### Dry-run
 
-Every mutation envelope accepts `dry_run` (default `false`).
+Knowledge mutation envelopes that inherit `MutationEnvelope` accept `dry_run`
+(default `false`). Dedicated Learning mutation tools do **not**: they AUTO-commit,
+omit `dry_run` from the schema, and reject `dry_run` or any other unknown field
+with no persisted mutation. Preview governed knowledge writes with
+`stage_changes` → `get_changeset` → `commit_changes`, or with `dry_run=true` on
+tools that still advertise the field.
 
 ```text
 dry_run = false  → execute and persist (normal)

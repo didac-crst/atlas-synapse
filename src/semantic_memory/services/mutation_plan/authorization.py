@@ -211,11 +211,21 @@ def _require_source_manager(session: Session, *, actor: Actor, source_id: uuid.U
     )
 
 
-def _require_learner_access(actor: Actor, learner_entity_id: uuid.UUID) -> None:
+def actor_may_access_learner(actor: Actor, learner_entity_id: uuid.UUID) -> bool:
+    """True for admin, the learner:{id} actor, or a configured learning delegate."""
+    from semantic_memory.config import get_settings
+
     caps = {str(item) for item in actor.capabilities}
     if Capability.ADMIN.value in caps:
-        return
+        return True
     if actor.name == f"learner:{learner_entity_id}":
+        return True
+    delegates = {str(item) for item in get_settings().learning_delegate_actor_keys}
+    return actor.name in delegates
+
+
+def require_learner_access(actor: Actor, learner_entity_id: uuid.UUID) -> None:
+    if actor_may_access_learner(actor, learner_entity_id):
         return
     raise UnauthorizedOperationError(
         "Not authorized for this learner's learning resources",
@@ -224,3 +234,7 @@ def _require_learner_access(actor: Actor, learner_entity_id: uuid.UUID) -> None:
             "learner_entity_id": str(learner_entity_id),
         },
     )
+
+
+def _require_learner_access(actor: Actor, learner_entity_id: uuid.UUID) -> None:
+    require_learner_access(actor, learner_entity_id)

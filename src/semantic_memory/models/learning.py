@@ -33,6 +33,10 @@ class LearningScope(Base, UUIDPrimaryKeyMixin, TimestampMixin):
             "publication_status IN ('draft', 'published', 'retired')",
             name="publication_status",
         ),
+        CheckConstraint(
+            "curriculum_coverage IN ('partial', 'complete')",
+            name="curriculum_coverage",
+        ),
         UniqueConstraint("curriculum_entity_id", "version", name="curriculum_version"),
         Index("ix_learning_scope_curriculum_entity_id", "curriculum_entity_id"),
         Index("ix_learning_scope_publication_status", "publication_status"),
@@ -47,6 +51,9 @@ class LearningScope(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         UUID(as_uuid=True), ForeignKey("source.id", ondelete="SET NULL")
     )
     readiness_policy_version: Mapped[str] = mapped_column(Text, nullable=False)
+    curriculum_coverage: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="partial", server_default="partial"
+    )
     duplicate_weight_mode: Mapped[str] = mapped_column(
         String(16), nullable=False, default="sum", server_default="sum"
     )
@@ -183,6 +190,10 @@ class LearningAssessmentResult(Base, UUIDPrimaryKeyMixin):
             "mastery_after IS NULL OR (mastery_after >= 0 AND mastery_after <= 1)",
             name="mastery_after",
         ),
+        CheckConstraint(
+            "mastery_policy_provenance IN ('captured', 'backfilled')",
+            name="mastery_policy_provenance",
+        ),
         Index("ix_learning_assessment_result_item", "learning_item_id"),
         Index("ix_learning_assessment_result_assessment", "assessment_id"),
     )
@@ -199,6 +210,10 @@ class LearningAssessmentResult(Base, UUIDPrimaryKeyMixin):
     difficulty: Mapped[str | None] = mapped_column(Text)
     competence_level: Mapped[str | None] = mapped_column(Text)
     mastery_after: Mapped[Decimal | None] = mapped_column(Numeric(5, 4))
+    mastery_policy_version: Mapped[str] = mapped_column(Text, nullable=False)
+    mastery_policy_provenance: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="captured", server_default="captured"
+    )
     feedback: Mapped[str | None] = mapped_column(Text)
     evidence: Mapped[dict[str, Any]] = mapped_column(
         JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")

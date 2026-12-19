@@ -605,6 +605,7 @@ class LearningCatalogImporter:
                     "version": version,
                     "publication_status": "draft",
                     "readiness_policy_version": "v1",
+                    "curriculum_coverage": "partial",
                     "duplicate_weight_mode": "sum",
                     "source_id": str(source_id),
                 },

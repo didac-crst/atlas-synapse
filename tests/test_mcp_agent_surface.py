@@ -10,6 +10,7 @@ from semantic_memory.mcp.server import build_all_mcp_tools, build_mcp_tools
 from semantic_memory.mcp.stdio import StdioMCPServer
 from semantic_memory.mcp.surfaces import (
     AGENT_TOOL_NAMES,
+    LEARNING_TOOL_NAMES,
     LEGACY_GOVERNED_MCP_WRITE_TOOLS,
     OPTION_B_TOOL_NAMES,
     McpToolSurface,
@@ -26,7 +27,9 @@ def test_agent_surface_is_small_and_intent_shaped() -> None:
     tools = build_mcp_tools(settings=Settings(mcp_tool_surface="agent"))
     names = {tool.name for tool in tools}
     assert names == set(AGENT_TOOL_NAMES)
-    assert len(names) == 31
+    assert len(names) == 48
+    assert LEARNING_TOOL_NAMES <= names
+    assert len(LEARNING_TOOL_NAMES) == 17
     assert "search_memory" in names
     assert "get_ontology_proposal" in names
     assert "get_proposal" not in names  # advanced alias only — no agent duplicate
@@ -124,6 +127,7 @@ def test_agent_tools_list_excludes_advanced_over_stdio() -> None:
     lines = [json.loads(line) for line in stdout.getvalue().decode().splitlines() if line]
     listed = {tool["name"] for tool in lines[1]["result"]["tools"]}
     assert "search_memory" in listed
+    assert "record_learning_assessment" in listed
     assert "supersede_statement" not in listed
     # Unknown to this surface → method/tool error path
     call = lines[2]
@@ -158,6 +162,13 @@ def test_agent_scenario_coverage_catalog() -> None:
         },
         "Search inside a document body": {"search_source_content"},
         "Stage a governed write": {"stage_changes", "commit_changes", "get_changeset"},
+        "Create a curriculum": {"create_learning_scope", "upsert_learning_scope_node"},
+        "Record a learning assessment": {"record_learning_assessment"},
+        "Identify knowledge gaps": {
+            "get_curriculum_progress",
+            "list_learning_items",
+            "get_learning_mastery_as_of",
+        },
     }
     for scenario, required_any in scenarios.items():
         assert names & required_any, f"{scenario} missing tools from {required_any}"
@@ -180,6 +191,7 @@ def test_option_b_surface_is_clean_break() -> None:
     assert "assert_statement" not in names
     assert "apply_ontology_proposal" not in names
     assert "ingest_source_content" not in names
+    assert names.isdisjoint(LEARNING_TOOL_NAMES)
 
 
 def test_option_b_dispatch_rejects_legacy_governed_writes() -> None:

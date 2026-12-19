@@ -2,27 +2,40 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
+from pydantic import BaseModel
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from semantic_memory.exceptions import UnauthorizedOperationError, ValidationFailedError
+from semantic_memory.exceptions import (
+    IdempotencyKeyReusedError,
+    ValidationFailedError,
+)
 from semantic_memory.models.capabilities import Capability
 from semantic_memory.models.enums import CommitPolicy, ExecutionPlanStatus, PlanOpType
-from semantic_memory.models.learning import LearningItem, LearningScope, LearningScopeNode
+from semantic_memory.models.execution_plans import ExecutionPlan
+from semantic_memory.models.learning import (
+    LearningAssessmentResult,
+    LearningItem,
+    LearningScope,
+    LearningScopeNode,
+)
 from semantic_memory.repositories.entities import EntityRepository
 from semantic_memory.repositories.learning import LearningRepository
-from semantic_memory.schemas.execution_plans import PlanAssumption, PlanOp
+from semantic_memory.schemas.execution_plans import ExecutionPlanView, PlanAssumption, PlanOp
 from semantic_memory.schemas.learning import (
-    AssessmentResultInput,
     CloneLearningScopeRequest,
     CloseLearningEnrollmentRequest,
     CorrectLearningAssessmentResultRequest,
     CurriculumProgressView,
     EnrollLearningScopeRequest,
+    GetLearningAssessmentRequest,
     GetLearningMasteryAsOfRequest,
     GetLearningScopeTreeRequest,
     LearningEnrollmentView,
@@ -50,7 +63,11 @@ from semantic_memory.services.learning.mastery import (
 from semantic_memory.services.learning.progress import (
     AssessableNode,
     aggregate_duplicate_targets,
+    assessment_coverage_ratio,
+    average_assessed_mastery,
     completion_ratio,
+    curriculum_ready,
+    demonstrated_mastery_ratio,
     readiness,
 )
 from semantic_memory.services.mutation_plan import MutationPlanService
@@ -60,6 +77,7 @@ from semantic_memory.services.mutation_plan.assumptions import (
     learning_result_unsuperseded_assumption,
     learning_scope_unchanged_assumption,
 )
+from semantic_memory.services.mutation_plan.authorization import require_learner_access
 
 
 class LearningService:
@@ -75,6 +93,9 @@ class LearningService:
     def create_scope(self, request: UpsertLearningScopeRequest) -> LearningScopeView:
         actor = self._actors.require_active_actor(request.actor_key)
         self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
+        replay = self._replay_committed(request, op="create_learning_scope")
+        if replay is not None:
+            return self._scope_view(self._repo.get_scope(replay.client_id_map["scope"]))  # type: ignore[arg-type]
         self._require_entity(request.curriculum_entity_id)
         scope_id = request.scope_id or uuid.uuid4()
         existing = self._repo.get_scope_by_curriculum_version(
@@ -106,6 +127,7 @@ class LearningService:
                     "version": request.version,
                     "publication_status": "draft",
                     "readiness_policy_version": request.readiness_policy_version,
+                    "curriculum_coverage": request.curriculum_coverage,
                     "duplicate_weight_mode": "sum",
                 },
             }
@@ -119,12 +141,16 @@ class LearningService:
             assumptions=assumptions,
             client_id_map={"scope": scope_id},
             intent={"op": "create_learning_scope", "scope_id": str(scope_id)},
+            request=request,
         )
         return self._scope_view(self._repo.get_scope(scope_id))  # type: ignore[arg-type]
 
     def upsert_node(self, request: UpsertLearningScopeNodeRequest) -> LearningScopeNodeView:
         actor = self._actors.require_active_actor(request.actor_key)
         self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
+        replay = self._replay_committed(request, op="upsert_learning_scope_node")
+        if replay is not None:
+            return self._node_view(self._repo.get_node(replay.client_id_map["node"]))  # type: ignore[arg-type]
         scope = self._repo.lock_scope(request.scope_id)
         if scope is None:
             raise ValidationFailedError(
@@ -205,12 +231,16 @@ class LearningService:
             assumptions=assumptions,
             client_id_map={"node": node_id},
             intent={"op": "upsert_learning_scope_node", "node_id": str(node_id)},
+            request=request,
         )
         return self._node_view(self._repo.get_node(node_id))  # type: ignore[arg-type]
 
     def publish_scope(self, request: PublishLearningScopeRequest) -> LearningScopeView:
         actor = self._actors.require_active_actor(request.actor_key)
         self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
+        replay = self._replay_committed(request, op="publish_learning_scope")
+        if replay is not None:
+            return self._scope_view(self._repo.get_scope(replay.client_id_map["scope"]))  # type: ignore[arg-type]
         scope = self._repo.lock_scope(request.scope_id)
         if scope is None:
             raise ValidationFailedError(
@@ -245,12 +275,16 @@ class LearningService:
             assumptions=assumptions,
             client_id_map={"scope": scope.id},
             intent={"op": "publish_learning_scope", "scope_id": str(scope.id)},
+            request=request,
         )
         return self._scope_view(self._repo.get_scope(scope.id))  # type: ignore[arg-type]
 
     def clone_scope(self, request: CloneLearningScopeRequest) -> LearningScopeView:
         actor = self._actors.require_active_actor(request.actor_key)
         self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
+        replay = self._replay_committed(request, op="clone_learning_scope")
+        if replay is not None:
+            return self._scope_view(self._repo.get_scope(replay.client_id_map["scope"]))  # type: ignore[arg-type]
         source = self._repo.get_scope(request.source_scope_id)
         if source is None:
             raise ValidationFailedError(
@@ -276,6 +310,7 @@ class LearningService:
                     "version": request.new_version,
                     "publication_status": "draft",
                     "readiness_policy_version": source.readiness_policy_version,
+                    "curriculum_coverage": source.curriculum_coverage,
                     "duplicate_weight_mode": source.duplicate_weight_mode,
                 },
             }
@@ -325,6 +360,7 @@ class LearningService:
                 "source_scope_id": str(source.id),
                 "new_scope_id": str(new_scope_id),
             },
+            request=request,
         )
         return self._scope_view(self._repo.get_scope(new_scope_id))  # type: ignore[arg-type]
 
@@ -334,6 +370,11 @@ class LearningService:
         actor = self._actors.require_active_actor(request.actor_key)
         self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
         self._require_learner_access(actor, request.learner_entity_id)
+        replay = self._replay_committed(request, op="enroll_learning_scope")
+        if replay is not None:
+            return self._enrollment_view(
+                self._repo.get_enrollment(replay.client_id_map["enrollment"])  # type: ignore[arg-type]
+            )
         self._require_entity(request.learner_entity_id)
         scope = self._repo.get_scope(request.scope_id)
         if scope is None:
@@ -392,6 +433,7 @@ class LearningService:
             assumptions=assumptions,
             client_id_map={"enrollment": enrollment_id},
             intent={"op": "enroll_learning_scope", "enrollment_id": str(enrollment_id)},
+            request=request,
         )
         return self._enrollment_view(self._repo.get_enrollment(enrollment_id))  # type: ignore[arg-type]
 
@@ -407,6 +449,11 @@ class LearningService:
                 details={"enrollment_id": str(request.enrollment_id)},
             )
         self._require_learner_access(actor, enrollment.learner_entity_id)
+        replay = self._replay_committed(request, op="close_learning_enrollment")
+        if replay is not None:
+            return self._enrollment_view(
+                self._repo.get_enrollment(replay.client_id_map["enrollment"])  # type: ignore[arg-type]
+            )
         if enrollment.status != "active" and request.status != "paused":
             # Allow abandon/complete from paused; block double-close of terminal.
             if enrollment.status in {"completed", "abandoned"}:
@@ -437,6 +484,7 @@ class LearningService:
                 "enrollment_id": str(enrollment.id),
                 "status": request.status,
             },
+            request=request,
         )
         return self._enrollment_view(self._repo.get_enrollment(enrollment.id))  # type: ignore[arg-type]
 
@@ -452,6 +500,11 @@ class LearningService:
                 details={"enrollment_id": str(request.enrollment_id)},
             )
         self._require_learner_access(actor, prior.learner_entity_id)
+        replay = self._replay_committed(request, op="migrate_learning_enrollment")
+        if replay is not None:
+            return self._enrollment_view(
+                self._repo.get_enrollment(replay.client_id_map["enrollment"])  # type: ignore[arg-type]
+            )
         new_scope = self._repo.get_scope(request.new_scope_id)
         if new_scope is None or new_scope.publication_status != "published":
             raise ValidationFailedError(
@@ -512,6 +565,7 @@ class LearningService:
                 "prior_enrollment_id": str(prior.id),
                 "new_enrollment_id": str(new_id),
             },
+            request=request,
         )
         return self._enrollment_view(self._repo.get_enrollment(new_id))  # type: ignore[arg-type]
 
@@ -519,6 +573,9 @@ class LearningService:
         actor = self._actors.require_active_actor(request.actor_key)
         self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
         self._require_learner_access(actor, request.learner_entity_id)
+        replay = self._replay_committed(request, op="upsert_learning_item")
+        if replay is not None:
+            return self._item_view(self._repo.get_item(replay.client_id_map["item"]))  # type: ignore[arg-type]
         self._require_entity(request.learner_entity_id)
         self._require_entity(request.target_entity_id)
         existing = self._repo.get_item_for_target(
@@ -563,6 +620,7 @@ class LearningService:
             assumptions=assumptions,
             client_id_map={"item": item_id},
             intent={"op": "upsert_learning_item", "learning_item_id": str(item_id)},
+            request=request,
         )
         return self._item_view(self._repo.get_item(item_id))  # type: ignore[arg-type]
 
@@ -574,6 +632,17 @@ class LearningService:
         actor = self._actors.require_active_actor(request.actor_key)
         self._actors.require_capability(actor, Capability.KNOWLEDGE_WRITE)
         self._require_learner_access(actor, request.learner_entity_id)
+        replay = self._replay_committed(request, op="record_learning_assessment")
+        if replay is not None:
+            result_ids = [
+                str(replay.client_id_map[key])
+                for key in sorted(replay.client_id_map)
+                if key.startswith("result-")
+            ]
+            return {
+                "assessment_id": str(replay.client_id_map["assessment"]),
+                "result_ids": result_ids,
+            }
         self._require_entity(request.learner_entity_id)
         evaluator = actor
         if request.evaluator_actor_key:
@@ -608,6 +677,7 @@ class LearningService:
             )
             if item is None:
                 item_id = uuid.uuid4()
+                mastery_policy_version = DEFAULT_MASTERY_POLICY
                 actions.append(
                     {
                         "type": "upsert_item",
@@ -616,7 +686,7 @@ class LearningService:
                             "learner_entity_id": str(request.learner_entity_id),
                             "target_entity_id": str(result_in.target_entity_id),
                             "status": "active",
-                            "mastery_policy_version": DEFAULT_MASTERY_POLICY,
+                            "mastery_policy_version": mastery_policy_version,
                         },
                     }
                 )
@@ -626,6 +696,7 @@ class LearningService:
                 learning_item_id = item_id
             else:
                 prior_points = self._repo.evidence_points_for_item(item.id)
+                mastery_policy_version = item.mastery_policy_version
                 assumptions.append(
                     learning_item_unchanged_assumption(
                         item.id, updated_at=item.updated_at
@@ -664,6 +735,8 @@ class LearningService:
                         ),
                         "feedback": result_in.feedback,
                         "evidence": result_in.evidence,
+                        "mastery_policy_version": mastery_policy_version,
+                        "mastery_policy_provenance": "captured",
                     },
                 }
             )
@@ -697,6 +770,7 @@ class LearningService:
                 "op": "record_learning_assessment",
                 "assessment_id": str(assessment_id),
             },
+            request=request,
         )
         return {
             "assessment_id": str(assessment_id),
@@ -714,15 +788,21 @@ class LearningService:
                 "Unknown assessment result",
                 details={"result_id": str(request.supersedes_result_id)},
             )
+        assessment = self._repo.get_assessment(prior.assessment_id)
+        if assessment is None:
+            raise ValidationFailedError("Assessment missing", details={})
+        self._require_learner_access(actor, assessment.learner_entity_id)
+        replay = self._replay_committed(request, op="correct_learning_assessment_result")
+        if replay is not None:
+            return {
+                "result_id": str(replay.client_id_map["result"]),
+                "assessment_id": str(replay.client_id_map["assessment"]),
+            }
         if self._repo.successor_for(prior.id) is not None:
             raise ValidationFailedError(
                 "Result already has a correction successor",
                 details={"result_id": str(prior.id)},
             )
-        assessment = self._repo.get_assessment(prior.assessment_id)
-        if assessment is None:
-            raise ValidationFailedError("Assessment missing", details={})
-        self._require_learner_access(actor, assessment.learner_entity_id)
         item = self._repo.get_item(prior.learning_item_id)
         if item is None:
             raise ValidationFailedError("Learning item missing", details={})
@@ -771,6 +851,8 @@ class LearningService:
                     "feedback": request.feedback,
                     "evidence": request.evidence,
                     "supersedes_result_id": str(prior.id),
+                    "mastery_policy_version": item.mastery_policy_version,
+                    "mastery_policy_provenance": "captured",
                 },
             },
             {
@@ -800,6 +882,7 @@ class LearningService:
                 "supersedes_result_id": str(prior.id),
                 "result_id": str(result_id),
             },
+            request=request,
         )
         return {"result_id": str(result_id), "assessment_id": str(correction_assessment_id)}
 
@@ -871,6 +954,31 @@ class LearningService:
             for row in rows
         ]
 
+    def get_assessment(self, request: GetLearningAssessmentRequest) -> dict[str, Any]:
+        actor = self._actors.require_active_actor(request.actor_key)
+        self._actors.require_capability(actor, Capability.KNOWLEDGE_READ)
+        assessment = self._repo.get_assessment(request.assessment_id)
+        if assessment is None:
+            raise ValidationFailedError(
+                "Unknown assessment",
+                details={"assessment_id": str(request.assessment_id)},
+            )
+        self._require_learner_access(actor, assessment.learner_entity_id)
+        results = self._repo.list_results_for_assessment(assessment.id)
+        return {
+            "assessment_id": str(assessment.id),
+            "learner_entity_id": str(assessment.learner_entity_id),
+            "evaluator_actor_id": str(assessment.evaluator_actor_id),
+            "recorded_by_actor_id": str(assessment.recorded_by_actor_id),
+            "assessed_at": assessment.assessed_at.isoformat(),
+            "recorded_at": assessment.recorded_at.isoformat(),
+            "assessment_method": assessment.assessment_method,
+            "evaluation_policy_version": assessment.evaluation_policy_version,
+            "evidence": dict(assessment.evidence or {}),
+            "source_id": None if assessment.source_id is None else str(assessment.source_id),
+            "results": [self._result_evidence_view(row) for row in results],
+        }
+
     def get_progress(self, enrollment_id: uuid.UUID, *, actor_key: str) -> CurriculumProgressView:
         actor = self._actors.require_active_actor(actor_key)
         self._actors.require_capability(actor, Capability.KNOWLEDGE_READ)
@@ -908,11 +1016,21 @@ class LearningService:
             mastery[target.target_entity_id] = (
                 None if item is None else item.current_mastery
             )
+        scope_ready = readiness(targets, mastery)
+        coverage = scope.curriculum_coverage or "partial"
         return CurriculumProgressView(
             enrollment_id=enrollment.id,
             scope_id=scope.id,
+            assessment_coverage_ratio=assessment_coverage_ratio(targets, mastery),
+            average_assessed_mastery=average_assessed_mastery(targets, mastery),
+            demonstrated_mastery_ratio=demonstrated_mastery_ratio(targets, mastery),
+            scope_ready=scope_ready,
+            curriculum_ready=curriculum_ready(
+                curriculum_coverage=coverage, scope_ready=scope_ready
+            ),
+            curriculum_coverage=coverage,  # type: ignore[arg-type]
             completion_ratio=completion_ratio(targets, mastery),
-            ready=readiness(targets, mastery),
+            ready=scope_ready,
         )
 
     def get_mastery_as_of(
@@ -1065,7 +1183,8 @@ class LearningService:
         assumptions: list[PlanAssumption],
         client_id_map: dict[str, uuid.UUID],
         intent: dict[str, Any],
-    ) -> None:
+        request: BaseModel | None = None,
+    ) -> ExecutionPlanView:
         ops = [
             PlanOp(
                 op_type=PlanOpType.LEARNING_APPLY,
@@ -1073,6 +1192,9 @@ class LearningService:
                 payload={"actions": actions},
             )
         ]
+        intent_json = dict(intent)
+        if request is not None:
+            intent_json["request_fp"] = self._request_fingerprint(request)
         view = self._plans.submit_prepared(
             actor_key=actor_key,
             request_id=request_id,
@@ -1082,7 +1204,7 @@ class LearningService:
             ops=ops,
             assumptions=assumptions,
             client_id_map=client_id_map,
-            intent_json=intent,
+            intent_json=intent_json,
         )
         if view.status != ExecutionPlanStatus.COMMITTED:
             raise ValidationFailedError(
@@ -1094,6 +1216,75 @@ class LearningService:
                     "blockers": [b.model_dump(mode="json") for b in view.blockers],
                 },
             )
+        return view
+
+    def _fingerprint_payload(self, payload: dict[str, Any]) -> str:
+        raw = json.dumps(payload, sort_keys=True, default=str, separators=(",", ":"))
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+    def _request_fingerprint(self, request: BaseModel) -> str:
+        payload = request.model_dump(mode="json")
+        for key in ("actor_key", "request_id", "trace_id"):
+            payload.pop(key, None)
+        return self._fingerprint_payload(payload)
+
+    def _fingerprint_matches(self, stored_fp: str, request: BaseModel) -> bool:
+        """Accept current fingerprints and pre-RC dumps that still included dry_run."""
+        payload = request.model_dump(mode="json")
+        for key in ("actor_key", "request_id", "trace_id"):
+            payload.pop(key, None)
+        candidates = [dict(payload)]
+        if payload.get("curriculum_coverage") == "partial":
+            without_coverage = dict(payload)
+            without_coverage.pop("curriculum_coverage", None)
+            candidates.append(without_coverage)
+        for candidate in candidates:
+            if self._fingerprint_payload(candidate) == stored_fp:
+                return True
+            for dry_run in (False, True):
+                legacy = dict(candidate)
+                legacy["dry_run"] = dry_run
+                if self._fingerprint_payload(legacy) == stored_fp:
+                    return True
+        return False
+
+    def _replay_committed(
+        self, request: BaseModel, *, op: str
+    ) -> ExecutionPlanView | None:
+        actor_key = str(request.actor_key)
+        idempotency_key = str(request.idempotency_key)
+        actor = self._actors.require_active_actor(actor_key)
+        plan = self._session.scalar(
+            select(ExecutionPlan).where(
+                ExecutionPlan.actor_id == actor.id,
+                ExecutionPlan.idempotency_key == idempotency_key,
+            )
+        )
+        if plan is None:
+            return None
+        stored = plan.intent_json or {}
+        stored_fp = stored.get("request_fp")
+        if stored.get("op") != op or (
+            stored_fp is not None and not self._fingerprint_matches(str(stored_fp), request)
+        ):
+            raise IdempotencyKeyReusedError(
+                "Idempotency key reused with a different Learning payload",
+                details={
+                    "idempotency_key": idempotency_key,
+                    "plan_id": str(plan.id),
+                },
+            )
+        view = self._plans.get_plan(plan.id)
+        if view.status != ExecutionPlanStatus.COMMITTED:
+            raise ValidationFailedError(
+                view.error_message or "Learning mutation did not commit",
+                details={
+                    "plan_id": str(view.plan_id),
+                    "status": view.status.value,
+                    "error_code": view.error_code,
+                },
+            )
+        return view
 
     def _require_entity(self, entity_id: uuid.UUID) -> None:
         if self._entities.get(entity_id) is None:
@@ -1102,18 +1293,7 @@ class LearningService:
             )
 
     def _require_learner_access(self, actor: Any, learner_entity_id: uuid.UUID) -> None:
-        caps = {str(item) for item in actor.capabilities}
-        if Capability.ADMIN.value in caps:
-            return
-        if actor.name == f"learner:{learner_entity_id}":
-            return
-        raise UnauthorizedOperationError(
-            "Not authorized for this learner's learning resources",
-            details={
-                "actor_key": actor.name,
-                "learner_entity_id": str(learner_entity_id),
-            },
-        )
+        require_learner_access(actor, learner_entity_id)
 
     @staticmethod
     def _topo_nodes(nodes: list[LearningScopeNode]) -> list[LearningScopeNode]:
@@ -1223,8 +1403,31 @@ class LearningService:
             version=row.version,
             publication_status=row.publication_status,
             readiness_policy_version=row.readiness_policy_version,
+            curriculum_coverage=row.curriculum_coverage,  # type: ignore[arg-type]
             published_at=row.published_at,
         )
+
+    def _result_evidence_view(self, row: LearningAssessmentResult) -> dict[str, Any]:
+        item = self._repo.get_item(row.learning_item_id)
+        return {
+            "result_id": str(row.id),
+            "assessment_id": str(row.assessment_id),
+            "learning_item_id": str(row.learning_item_id),
+            "target_entity_id": None if item is None else str(item.target_entity_id),
+            "score": None if row.score is None else str(row.score),
+            "difficulty": row.difficulty,
+            "competence_level": row.competence_level,
+            "mastery_after": None if row.mastery_after is None else str(row.mastery_after),
+            "mastery_policy_version": row.mastery_policy_version,
+            "mastery_policy_provenance": row.mastery_policy_provenance,
+            "feedback": row.feedback,
+            "evidence": dict(row.evidence or {}),
+            "supersedes_result_id": (
+                None
+                if row.supersedes_result_id is None
+                else str(row.supersedes_result_id)
+            ),
+        }
 
     @staticmethod
     def _node_view(row: LearningScopeNode) -> LearningScopeNodeView:

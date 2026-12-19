@@ -196,6 +196,10 @@ class LearningApplyEngine:
                 if row.get("mastery_after") is None
                 else Decimal(str(row["mastery_after"]))
             ),
+            mastery_policy_version=str(row["mastery_policy_version"]),
+            mastery_policy_provenance=str(
+                row.get("mastery_policy_provenance") or "captured"
+            ),
             feedback=row.get("feedback"),
             evidence=dict(row.get("evidence") or {}),
             supersedes_result_id=(
@@ -216,6 +220,7 @@ def _scope_kwargs(row: dict[str, Any]) -> dict[str, Any]:
         "version": str(row["version"]),
         "publication_status": str(row["publication_status"]),
         "readiness_policy_version": str(row["readiness_policy_version"]),
+        "curriculum_coverage": str(row.get("curriculum_coverage") or "partial"),
         "duplicate_weight_mode": str(row.get("duplicate_weight_mode") or "sum"),
         "source_id": (
             None if row.get("source_id") is None else uuid.UUID(str(row["source_id"]))

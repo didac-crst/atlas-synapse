@@ -15,6 +15,7 @@ from semantic_memory.schemas.learning import (
     CurriculumProgressView,
     EnrollLearningScopeRequest,
     GetCurriculumProgressRequest,
+    GetLearningAssessmentRequest,
     GetLearningMasteryAsOfRequest,
     GetLearningScopeTreeRequest,
     LearningEnrollmentView,
@@ -152,6 +153,13 @@ def list_learning_assessments(
     request: ListLearningAssessmentsRequest, session: DbSession
 ) -> list[dict[str, Any]]:
     return LearningService(session).list_assessments(request)
+
+
+@router.post("/assessments/get")
+def get_learning_assessment(
+    request: GetLearningAssessmentRequest, session: DbSession
+) -> dict[str, Any]:
+    return LearningService(session).get_assessment(request)
 
 
 @router.post("/progress", response_model=CurriculumProgressView)

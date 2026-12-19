@@ -996,6 +996,13 @@ class LearningMCPTools:
             "ListLearningAssessmentsRequest",
         )
 
+    def get_learning_assessment(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._read(
+            payload,
+            lambda svc, req: svc.get_assessment(req),
+            "GetLearningAssessmentRequest",
+        )
+
     def get_curriculum_progress(self, payload: dict[str, Any]) -> dict[str, Any]:
         from semantic_memory.schemas.learning import GetCurriculumProgressRequest
         from semantic_memory.services.learning import LearningService

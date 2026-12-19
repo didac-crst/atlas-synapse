@@ -20,30 +20,43 @@ from semantic_memory.mcp.surfaces import (
 from semantic_memory.mcp.tools import (
     EntityMCPTools,
     FeedbackMCPTools,
+    LearningMCPTools,
     OntologyMCPTools,
     OperationsMCPTools,
     RetrievalMCPTools,
     StatementMCPTools,
-    LearningMCPTools,
     TimeEventsMCPTools,
 )
+from semantic_memory.runtime_info import runtime_config
+from semantic_memory.schemas.batches import AssertBatchRequest
 from semantic_memory.schemas.execution_plans import (
     CommitPlanRequest,
     PrepareConstructedRequest,
 )
+from semantic_memory.schemas.learning import (
+    CloneLearningScopeRequest,
+    CorrectLearningAssessmentResultRequest,
+    EnrollLearningScopeRequest,
+    GetCurriculumProgressRequest,
+    GetLearningAssessmentRequest,
+    GetLearningMasteryAsOfRequest,
+    GetLearningScopeTreeRequest,
+    ListLearningAssessmentsRequest,
+    ListLearningEnrollmentsRequest,
+    ListLearningItemsRequest,
+    ListLearningScopesRequest,
+    MigrateLearningEnrollmentRequest,
+    PublishLearningScopeRequest,
+    RecordLearningAssessmentRequest,
+    UpsertLearningItemRequest,
+    UpsertLearningScopeNodeRequest,
+    UpsertLearningScopeRequest,
+)
+from semantic_memory.schemas.memory_quality import RepairSupersessionIntegrityRequest
 from semantic_memory.schemas.notifications import (
     AcknowledgeNotificationsRequest,
     ListNotificationsRequest,
 )
-from semantic_memory.schemas.time_events import (
-    DeleteTimeEventRequest,
-    GetTimeEventRequest,
-    ListTimeEventsRequest,
-    UpsertTimeEventRequest,
-)
-from semantic_memory.runtime_info import runtime_config
-from semantic_memory.schemas.batches import AssertBatchRequest
-from semantic_memory.schemas.memory_quality import RepairSupersessionIntegrityRequest
 from semantic_memory.schemas.proposals import (
     ApplyProposalRequest,
     ProposeAliasRequest,
@@ -64,6 +77,12 @@ from semantic_memory.schemas.statements import (
     CorrectStatementRequest,
     RetractStatementRequest,
     SupersedeStatementRequest,
+)
+from semantic_memory.schemas.time_events import (
+    DeleteTimeEventRequest,
+    GetTimeEventRequest,
+    ListTimeEventsRequest,
+    UpsertTimeEventRequest,
 )
 from semantic_memory.schemas.write_clarifications import AnswerIdentityClarificationRequest
 
@@ -516,7 +535,8 @@ def build_all_mcp_tools() -> list[ToolSpec]:
             "create_learning_scope",
             "Create a draft Learning curriculum scope version.",
             lambda session, payload: LearningMCPTools(session).create_learning_scope(payload),
-            surface=McpToolSurface.ADVANCED,
+            request_model=UpsertLearningScopeRequest,
+            surface=McpToolSurface.AGENT,
         ),
         _payload_tool(
             "upsert_learning_scope_node",
@@ -524,13 +544,15 @@ def build_all_mcp_tools() -> list[ToolSpec]:
             lambda session, payload: LearningMCPTools(session).upsert_learning_scope_node(
                 payload
             ),
-            surface=McpToolSurface.ADVANCED,
+            request_model=UpsertLearningScopeNodeRequest,
+            surface=McpToolSurface.AGENT,
         ),
         _payload_tool(
             "publish_learning_scope",
             "Validate and publish a Learning scope (immutable thereafter).",
             lambda session, payload: LearningMCPTools(session).publish_learning_scope(payload),
-            surface=McpToolSurface.ADVANCED,
+            request_model=PublishLearningScopeRequest,
+            surface=McpToolSurface.AGENT,
         ),
         _payload_tool(
             "clone_learning_scope_version",
@@ -538,25 +560,29 @@ def build_all_mcp_tools() -> list[ToolSpec]:
             lambda session, payload: LearningMCPTools(session).clone_learning_scope_version(
                 payload
             ),
-            surface=McpToolSurface.ADVANCED,
+            request_model=CloneLearningScopeRequest,
+            surface=McpToolSurface.AGENT,
         ),
         _payload_tool(
             "list_learning_scopes",
             "List Learning scopes, optionally filtered by curriculum entity.",
             lambda session, payload: LearningMCPTools(session).list_learning_scopes(payload),
-            surface=McpToolSurface.ADVANCED,
+            request_model=ListLearningScopesRequest,
+            surface=McpToolSurface.AGENT,
         ),
         _payload_tool(
             "get_learning_scope_tree",
             "Get a Learning scope and its tree nodes.",
             lambda session, payload: LearningMCPTools(session).get_learning_scope_tree(payload),
-            surface=McpToolSurface.ADVANCED,
+            request_model=GetLearningScopeTreeRequest,
+            surface=McpToolSurface.AGENT,
         ),
         _payload_tool(
             "enroll_learning_scope",
             "Enroll a learner in a published Learning scope version.",
             lambda session, payload: LearningMCPTools(session).enroll_learning_scope(payload),
-            surface=McpToolSurface.ADVANCED,
+            request_model=EnrollLearningScopeRequest,
+            surface=McpToolSurface.AGENT,
         ),
         _payload_tool(
             "migrate_learning_enrollment",
@@ -564,7 +590,8 @@ def build_all_mcp_tools() -> list[ToolSpec]:
             lambda session, payload: LearningMCPTools(session).migrate_learning_enrollment(
                 payload
             ),
-            surface=McpToolSurface.ADVANCED,
+            request_model=MigrateLearningEnrollmentRequest,
+            surface=McpToolSurface.AGENT,
         ),
         _payload_tool(
             "list_learning_enrollments",
@@ -572,19 +599,22 @@ def build_all_mcp_tools() -> list[ToolSpec]:
             lambda session, payload: LearningMCPTools(session).list_learning_enrollments(
                 payload
             ),
-            surface=McpToolSurface.ADVANCED,
+            request_model=ListLearningEnrollmentsRequest,
+            surface=McpToolSurface.AGENT,
         ),
         _payload_tool(
             "upsert_learning_item",
             "Upsert a personal LearningItem (mastery state) for a learner/target.",
             lambda session, payload: LearningMCPTools(session).upsert_learning_item(payload),
-            surface=McpToolSurface.ADVANCED,
+            request_model=UpsertLearningItemRequest,
+            surface=McpToolSurface.AGENT,
         ),
         _payload_tool(
             "list_learning_items",
             "List LearningItems for a learner (learner-scoped authz).",
             lambda session, payload: LearningMCPTools(session).list_learning_items(payload),
-            surface=McpToolSurface.ADVANCED,
+            request_model=ListLearningItemsRequest,
+            surface=McpToolSurface.AGENT,
         ),
         _payload_tool(
             "record_learning_assessment",
@@ -592,7 +622,8 @@ def build_all_mcp_tools() -> list[ToolSpec]:
             lambda session, payload: LearningMCPTools(session).record_learning_assessment(
                 payload
             ),
-            surface=McpToolSurface.ADVANCED,
+            request_model=RecordLearningAssessmentRequest,
+            surface=McpToolSurface.AGENT,
         ),
         _payload_tool(
             "correct_learning_assessment_result",
@@ -600,21 +631,39 @@ def build_all_mcp_tools() -> list[ToolSpec]:
             lambda session, payload: LearningMCPTools(
                 session
             ).correct_learning_assessment_result(payload),
-            surface=McpToolSurface.ADVANCED,
+            request_model=CorrectLearningAssessmentResultRequest,
+            surface=McpToolSurface.AGENT,
         ),
         _payload_tool(
             "list_learning_assessments",
-            "List assessment history for a learner (learner-scoped authz).",
+            "List assessment history for a learner (learner-scoped authz). "
+            "Lightweight: ids, actors, timestamps, and method only. Use "
+            "get_learning_assessment for evidence and historical policy versions.",
             lambda session, payload: LearningMCPTools(session).list_learning_assessments(
                 payload
             ),
-            surface=McpToolSurface.ADVANCED,
+            request_model=ListLearningAssessmentsRequest,
+            surface=McpToolSurface.AGENT,
+        ),
+        _payload_tool(
+            "get_learning_assessment",
+            "Get one assessment with complete evidence, results, and the evaluation "
+            "and mastery policy versions as applied. Learner-scoped authz.",
+            lambda session, payload: LearningMCPTools(session).get_learning_assessment(
+                payload
+            ),
+            request_model=GetLearningAssessmentRequest,
+            surface=McpToolSurface.AGENT,
         ),
         _payload_tool(
             "get_curriculum_progress",
-            "Calculated curriculum completion ratio and readiness for an enrollment.",
+            "Split Learning metrics for an enrollment: coverage, assessed mastery, "
+            "demonstrated mastery, scope readiness, and curriculum readiness. "
+            "ready remains a compatibility alias of scope_ready; completion_ratio "
+            "keeps legacy threshold-aware semantics.",
             lambda session, payload: LearningMCPTools(session).get_curriculum_progress(payload),
-            surface=McpToolSurface.ADVANCED,
+            request_model=GetCurriculumProgressRequest,
+            surface=McpToolSurface.AGENT,
         ),
         _payload_tool(
             "get_learning_mastery_as_of",
@@ -622,7 +671,8 @@ def build_all_mcp_tools() -> list[ToolSpec]:
             lambda session, payload: LearningMCPTools(session).get_learning_mastery_as_of(
                 payload
             ),
-            surface=McpToolSurface.ADVANCED,
+            request_model=GetLearningMasteryAsOfRequest,
+            surface=McpToolSurface.AGENT,
         ),
         _payload_tool(
             "search_memory",
@@ -873,8 +923,15 @@ def _agent_instructions(cfg: Settings) -> str:
             "attach to an existing Document without re-asserting facts. "
             "Use answer_identity_clarification when outcome=CLARIFY. "
             "Ontology: propose_class or propose_predicate, then apply_ontology_proposal "
-            "when READY_TO_APPLY. Mutations need request_id + idempotency_key; "
-            "prefer dry_run=true to preview."
+            "when READY_TO_APPLY. Knowledge writes that support preview use stage_changes "
+            "then commit_changes, or dry_run=true on tools that still advertise it. "
+            "Learning mutations AUTO-commit immediately; they reject dry_run and unknown "
+            "fields and do not stage. After recording, retrieve evidence with "
+            "get_learning_assessment; list_learning_assessments is an index only. "
+            "Interpret progress with assessment_coverage_ratio, average_assessed_mastery, "
+            "demonstrated_mastery_ratio, and scope_ready. curriculum_ready is true only "
+            "when the enrolled scope is marked complete. Mutations need request_id + "
+            "idempotency_key."
         )
     return (
         "AtlasSynapse semantic memory tools. The MCP server injects actor_key "

@@ -98,6 +98,48 @@ AGENT_TOOL_NAMES: frozenset[str] = frozenset(
         "apply_ontology_proposal",
         "answer_semantic_clarification",
         "challenge_ontology_review",
+        "create_learning_scope",
+        "upsert_learning_scope_node",
+        "publish_learning_scope",
+        "clone_learning_scope_version",
+        "list_learning_scopes",
+        "get_learning_scope_tree",
+        "enroll_learning_scope",
+        "migrate_learning_enrollment",
+        "list_learning_enrollments",
+        "upsert_learning_item",
+        "list_learning_items",
+        "record_learning_assessment",
+        "correct_learning_assessment_result",
+        "list_learning_assessments",
+        "get_learning_assessment",
+        "get_curriculum_progress",
+        "get_learning_mastery_as_of",
+    }
+)
+
+
+# Learning façade tools on the compatibility agent catalog. Mutations still
+# go through MutationPlanService LEARNING_APPLY; visibility is UX only.
+LEARNING_TOOL_NAMES: frozenset[str] = frozenset(
+    {
+        "create_learning_scope",
+        "upsert_learning_scope_node",
+        "publish_learning_scope",
+        "clone_learning_scope_version",
+        "list_learning_scopes",
+        "get_learning_scope_tree",
+        "enroll_learning_scope",
+        "migrate_learning_enrollment",
+        "list_learning_enrollments",
+        "upsert_learning_item",
+        "list_learning_items",
+        "record_learning_assessment",
+        "correct_learning_assessment_result",
+        "list_learning_assessments",
+        "get_learning_assessment",
+        "get_curriculum_progress",
+        "get_learning_mastery_as_of",
     }
 )
 

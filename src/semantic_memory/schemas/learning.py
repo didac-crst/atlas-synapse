@@ -7,9 +7,26 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from semantic_memory.schemas.common import MutationEnvelope
+
+class LearningMutationEnvelope(BaseModel):
+    """Learning writes AUTO-commit. dry_run and unknown fields are rejected."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    actor_key: str = Field(min_length=1)
+    request_id: uuid.UUID
+    idempotency_key: str = Field(min_length=1)
+    trace_id: uuid.UUID | None = None
+
+
+class LearningReadRequest(BaseModel):
+    """Authorized Learning reads reject unknown fields."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    actor_key: str
 
 
 class LearningScopeView(BaseModel):
@@ -18,6 +35,7 @@ class LearningScopeView(BaseModel):
     version: str
     publication_status: str
     readiness_policy_version: str
+    curriculum_coverage: Literal["partial", "complete"] = "partial"
     published_at: datetime | None = None
 
 
@@ -35,14 +53,21 @@ class LearningScopeNodeView(BaseModel):
     required_assessment_level: str | None = None
 
 
-class UpsertLearningScopeRequest(MutationEnvelope):
+class UpsertLearningScopeRequest(LearningMutationEnvelope):
     scope_id: uuid.UUID | None = None
     curriculum_entity_id: uuid.UUID
     version: str = Field(min_length=1)
     readiness_policy_version: str = "v1"
+    curriculum_coverage: Literal["partial", "complete"] = Field(
+        default="partial",
+        description=(
+            "partial: enrolled scope is not the complete curriculum or certification. "
+            "complete: this scope is the full curriculum boundary."
+        ),
+    )
 
 
-class UpsertLearningScopeNodeRequest(MutationEnvelope):
+class UpsertLearningScopeNodeRequest(LearningMutationEnvelope):
     scope_id: uuid.UUID
     node_id: uuid.UUID | None = None
     parent_node_id: uuid.UUID | None = None
@@ -56,34 +81,34 @@ class UpsertLearningScopeNodeRequest(MutationEnvelope):
     required_assessment_level: str | None = None
 
 
-class PublishLearningScopeRequest(MutationEnvelope):
+class PublishLearningScopeRequest(LearningMutationEnvelope):
     scope_id: uuid.UUID
 
 
-class CloneLearningScopeRequest(MutationEnvelope):
+class CloneLearningScopeRequest(LearningMutationEnvelope):
     source_scope_id: uuid.UUID
     new_version: str = Field(min_length=1)
 
 
-class EnrollLearningScopeRequest(MutationEnvelope):
+class EnrollLearningScopeRequest(LearningMutationEnvelope):
     learner_entity_id: uuid.UUID
     scope_id: uuid.UUID
     priority: int | None = None
     readiness_policy_version: str | None = None
 
 
-class MigrateLearningEnrollmentRequest(MutationEnvelope):
+class MigrateLearningEnrollmentRequest(LearningMutationEnvelope):
     enrollment_id: uuid.UUID
     new_scope_id: uuid.UUID
     close_status: Literal["completed", "abandoned"] = "completed"
 
 
-class CloseLearningEnrollmentRequest(MutationEnvelope):
+class CloseLearningEnrollmentRequest(LearningMutationEnvelope):
     enrollment_id: uuid.UUID
     status: Literal["completed", "abandoned", "paused"] = "abandoned"
 
 
-class UpsertLearningItemRequest(MutationEnvelope):
+class UpsertLearningItemRequest(LearningMutationEnvelope):
     learner_entity_id: uuid.UUID
     target_entity_id: uuid.UUID
     priority: int | None = None
@@ -92,6 +117,8 @@ class UpsertLearningItemRequest(MutationEnvelope):
 
 
 class AssessmentResultInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     target_entity_id: uuid.UUID
     score: Decimal | None = None
     difficulty: str | None = None
@@ -109,7 +136,7 @@ class AssessmentResultInput(BaseModel):
         return value
 
 
-class RecordLearningAssessmentRequest(MutationEnvelope):
+class RecordLearningAssessmentRequest(LearningMutationEnvelope):
     learner_entity_id: uuid.UUID
     evaluator_actor_key: str | None = None
     assessed_at: datetime
@@ -119,7 +146,7 @@ class RecordLearningAssessmentRequest(MutationEnvelope):
     results: list[AssessmentResultInput] = Field(min_length=1)
 
 
-class CorrectLearningAssessmentResultRequest(MutationEnvelope):
+class CorrectLearningAssessmentResultRequest(LearningMutationEnvelope):
     supersedes_result_id: uuid.UUID
     score: Decimal | None = None
     feedback: str | None = None
@@ -158,43 +185,69 @@ class LearningEnrollmentView(BaseModel):
 class CurriculumProgressView(BaseModel):
     enrollment_id: uuid.UUID
     scope_id: uuid.UUID
-    completion_ratio: Decimal
-    ready: bool
+    assessment_coverage_ratio: Decimal = Field(
+        description="Assessed target weight / total target weight. Unknown mastery is unassessed."
+    )
+    average_assessed_mastery: Decimal | None = Field(
+        description="Weight-averaged mastery of assessed targets only. Null when none assessed."
+    )
+    demonstrated_mastery_ratio: Decimal = Field(
+        description=(
+            "Weight-averaged demonstrated mastery across the enrolled scope. "
+            "Unassessed targets contribute 0 demonstrated credit and keep null item mastery."
+        )
+    )
+    scope_ready: bool = Field(
+        description="True when every mandatory target in the enrolled scope meets readiness."
+    )
+    curriculum_ready: bool = Field(
+        description=(
+            "True only when the enrolled scope is marked curriculum_coverage=complete "
+            "and scope_ready is true. Partial scopes cannot imply certification readiness."
+        )
+    )
+    curriculum_coverage: Literal["partial", "complete"]
+    completion_ratio: Decimal = Field(
+        description=(
+            "Compatibility field with legacy threshold-aware completion semantics. "
+            "Prefer the split metrics."
+        )
+    )
+    ready: bool = Field(
+        description="Compatibility alias of scope_ready. Not certification readiness."
+    )
 
 
-class ListLearningScopesRequest(BaseModel):
-    actor_key: str
+class ListLearningScopesRequest(LearningReadRequest):
     curriculum_entity_id: uuid.UUID | None = None
 
 
-class GetLearningScopeTreeRequest(BaseModel):
-    actor_key: str
+class GetLearningScopeTreeRequest(LearningReadRequest):
     scope_id: uuid.UUID
 
 
-class ListLearningEnrollmentsRequest(BaseModel):
-    actor_key: str
+class ListLearningEnrollmentsRequest(LearningReadRequest):
     learner_entity_id: uuid.UUID
 
 
-class ListLearningItemsRequest(BaseModel):
-    actor_key: str
+class ListLearningItemsRequest(LearningReadRequest):
     learner_entity_id: uuid.UUID
 
 
-class ListLearningAssessmentsRequest(BaseModel):
-    actor_key: str
+class ListLearningAssessmentsRequest(LearningReadRequest):
     learner_entity_id: uuid.UUID
     limit: int = Field(default=100, ge=1, le=500)
 
 
-class GetCurriculumProgressRequest(BaseModel):
-    actor_key: str
+class GetLearningAssessmentRequest(LearningReadRequest):
+    assessment_id: uuid.UUID
+
+
+class GetCurriculumProgressRequest(LearningReadRequest):
     enrollment_id: uuid.UUID
 
 
-class GetLearningMasteryAsOfRequest(BaseModel):
-    actor_key: str
+class GetLearningMasteryAsOfRequest(LearningReadRequest):
     learning_item_id: uuid.UUID
     as_of_assessed: datetime | None = None
     as_of_recorded: datetime | None = None

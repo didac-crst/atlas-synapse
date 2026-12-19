@@ -338,8 +338,9 @@ Curriculum-specific prerequisites: **deferred for v1** (see §11). Use ULKM
 | `list_learning_items` | Queue / gaps / review |
 | `record_learning_assessment` | Atomic session + results + mastery replay |
 | `correct_learning_assessment_result` | Superseding correction (append-only) |
-| `list_learning_assessments` | History |
-| `get_curriculum_progress` | Calculated completion / readiness |
+| `list_learning_assessments` | Lightweight history index (no evidence) |
+| `get_learning_assessment` | Full assessment/result evidence and historical policy versions |
+| `get_curriculum_progress` | Split coverage / mastery / scope vs curriculum readiness |
 | `get_learning_mastery_as_of` | As-known-at vs retrospective (query params) |
 
 ### 6.2 HTTP
@@ -407,8 +408,31 @@ When the same `target_entity_id` appears on multiple assessable nodes:
 
 ### 7.4 Completion and readiness
 
-Unchanged intent: calculated only; unknown ≠ 0; mandatory unmet if missing,
-unknown, or below threshold. Pin `readiness_policy_version` on enrollment.
+Calculated only. Unknown mastery is `NULL`, not zero.
+
+Weights are the aggregated target weights from the enrolled scope
+(`duplicate_weight_mode` sum or max). Let \(W\) be the sum of those weights.
+
+| Metric | Denominator | Numerator / rule | Null / empty |
+| --- | --- | --- | --- |
+| `assessment_coverage_ratio` | \(W\) | Sum of weights whose current mastery is not NULL | \(W=0\) → `0` |
+| `average_assessed_mastery` | Sum of assessed weights | \(\sum w_i m_i\) over assessed targets only | No assessed target → `null` |
+| `demonstrated_mastery_ratio` | \(W\) | \(\sum w_i m_i\); unassessed contribute 0 demonstrated credit and keep stored NULL | \(W=0\) → `0` |
+| `scope_ready` | n/a | Every mandatory target in the enrolled scope meets its threshold | Missing/unknown/below threshold → false |
+| `curriculum_ready` | n/a | `scope_ready` **and** scope `curriculum_coverage=complete` | Partial scopes stay false even if every imported target is mastered |
+| `completion_ratio` | compatibility | Legacy threshold-aware completion (unassessed skip; below required mastery earns 0; otherwise full or partial by mastery) | Prefer the split metrics |
+| `ready` | compatibility | Alias of `scope_ready`, not certification readiness | |
+
+A learner who masters every target in a partial imported section is `scope_ready`
+for that section only. `curriculum_coverage` is a generic scope marker
+(`partial` default, `complete` only when the scope is the full curriculum
+boundary). It is not hardcoded to any named certification.
+
+Pin `readiness_policy_version` on enrollment. Assessment retrieval returns
+`evaluation_policy_version` from the assessment row and `mastery_policy_version`
+snapshotted on each result. `mastery_policy_provenance=captured` means the
+snapshot was written at apply time. `backfilled` means the version was copied
+from the item during migration and is not apply-time historical certainty.
 
 ---
 

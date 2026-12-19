@@ -86,7 +86,15 @@ def test_fresh_database_migrates_from_zero(alembic_cfg: Config) -> None:
 
     with engine.connect() as conn:
         version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert version == "l1a2b3c4d5e6"
+        assert version == "n1a2b3c4d5e6"
+        provenance_col = conn.execute(
+            text(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_name = 'learning_assessment_result' "
+                "AND column_name = 'mastery_policy_provenance'"
+            )
+        ).scalar_one()
+        assert provenance_col == "mastery_policy_provenance"
         class_count = conn.execute(
             text(
                 "SELECT COUNT(*) FROM ontology_class c "

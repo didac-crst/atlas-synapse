@@ -26,7 +26,7 @@ uses **`option_b`**. HTTP governed writes are gated separately by
 
 | Catalog | Tool count |
 | --- | ---: |
-| Compatibility `agent` | **31** |
+| Compatibility `agent` | **48** |
 | Clean-break `option_b` | **22** |
 
 ## Compatibility `agent` catalog
@@ -36,7 +36,12 @@ legacy governed writes (`assert_statement`, `assert_batch`, `correct_statement`,
 `retract_statement`, `ensure_source`, `ingest_source_content`,
 `answer_identity_clarification`, `apply_ontology_proposal`,
 `repair_supersession_integrity`), plus `stage_changes`, `get_changeset`,
-`commit_changes`.
+`commit_changes`, and the 17 Learning tools (curriculum authoring, enrollment,
+assessments, evidence retrieval, mastery, and progress). Learning mutations still
+use the universal prepare/commit engine (`LEARNING_APPLY`, `CommitPolicy.AUTO`).
+They AUTO-commit immediately, reject `dry_run` and unknown fields, and do not
+stage. Knowledge writes that support preview still use `stage_changes` /
+`commit_changes` or `dry_run=true` where that envelope is advertised.
 
 ## Clean-break `option_b` catalog
 
@@ -84,6 +89,7 @@ workflows. TimeEvent writes stay because they already use prepare/commit.
 
 ## Production
 
-The live ChatGPT tunnel still serves a stale image (~22 tools, no
-`stage_changes`). Production MCP refresh and M4 cutover remain unauthorized.
-Do not treat this document as a production deploy note.
+Production remains on the compatibility `agent` catalog. Clean-break
+`option_b` is not authorized. After the Learning catalog refresh, ChatGPT
+must refresh the connector to discover the current agent catalog after each
+approved deploy.

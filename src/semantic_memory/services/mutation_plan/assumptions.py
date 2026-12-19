@@ -264,16 +264,17 @@ def verify_assumptions(session: Session, assumptions: list[PlanAssumption]) -> s
             _ = Capability
 
         elif item.kind == AssumptionKind.LEARNER_ACCESS:
-            from semantic_memory.models.capabilities import Capability
             from semantic_memory.models.operations import Actor
+            from semantic_memory.services.mutation_plan.authorization import (
+                actor_may_access_learner,
+            )
 
             actor_id = uuid.UUID(str(details["actor_id"]))
             learner_id = uuid.UUID(str(details["learner_entity_id"]))
             actor = session.get(Actor, actor_id)
             if actor is None:
                 return f"authorization_revoked:actor_missing:{actor_id}"
-            caps = {str(item) for item in actor.capabilities}
-            if Capability.ADMIN.value not in caps and actor.name != f"learner:{learner_id}":
+            if not actor_may_access_learner(actor, learner_id):
                 return f"authorization_revoked:learner_access:{learner_id}"
 
         elif item.kind == AssumptionKind.MERGE_STATEMENT_SET:
