@@ -5,10 +5,10 @@ The MCP adapter exposes semantic operations only. It must not expose raw SQL, DD
 The production transport is stdio via `semantic-memory-mcp` (MCP 2024-11-05 newline-delimited JSON-RPC). Tool handlers stay thin translations over services; HTTP MCP transport is not implemented yet.
 
 **Tool surfaces:** `MCP_TOOL_SURFACE=agent` (production default) is the
-compatibility catalog (**48** tools: legacy writes, `stage_changes` /
-`get_changeset` / `commit_changes`, and 17 Learning tools). Isolated Phase 3
-clean-break uses `MCP_TOOL_SURFACE=option_b` (**22** tools: reads, draft
-ontology review, TimeEvents, and prepare/commit). `advanced` / `admin` /
+compatibility catalog. Production currently advertises **48** tools. The
+Statistics workspace adds three read-only statistics tools (**51**) pending an
+authorized deploy. Isolated Phase 3 clean-break uses `MCP_TOOL_SURFACE=option_b`
+(**22** tools in production; **25** with statistics reads in the workspace). `advanced` / `admin` /
 `all` expand the catalog. Visibility is UX only — capabilities still
 authorize writes. See `docs/mcp-agent-surface.md`.
 
@@ -268,6 +268,10 @@ acceptance of batch items remains a future opt-in behaviour.
 
 The expected default ChatGPT MCP actor capabilities are `knowledge.read`,
 `knowledge.write`, `ontology.read`, `ontology.propose`, `ontology.apply`, and
-`feedback.create`. Feedback administration remains reserved for privileged
-actors. `ontology.apply` is required for `apply_ontology_proposal`; treat its
-presence on the live MCP actor as a deploy acceptance check.
+`feedback.create`. After an authorized Statistics deploy, ChatGPT also receives
+`statistics.knowledge.read`, `statistics.usage.read`, and
+`statistics.operations.read`. Those grants are explicit and do not expand
+`knowledge.read`. Actor-level usage breakdowns remain admin-only. Feedback
+administration remains reserved for privileged actors. `ontology.apply` is
+required for `apply_ontology_proposal`; treat its presence on the live MCP
+actor as a deploy acceptance check.

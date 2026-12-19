@@ -81,12 +81,15 @@ def test_fresh_database_migrates_from_zero(alembic_cfg: Config) -> None:
         "learning_item",
         "learning_assessment",
         "learning_assessment_result",
+        "consumer_request_event",
+        "usage_daily_aggregate",
+        "usage_telemetry_status",
     }
     assert required_tables.issubset(set(inspector.get_table_names()))
 
     with engine.connect() as conn:
         version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert version == "n1a2b3c4d5e6"
+        assert version == "p1a2b3c4d5e6"
         provenance_col = conn.execute(
             text(
                 "SELECT column_name FROM information_schema.columns "

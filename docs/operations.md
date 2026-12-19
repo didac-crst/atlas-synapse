@@ -15,10 +15,13 @@ ontology.apply
 feedback.create
 feedback.read
 feedback.manage
+statistics.knowledge.read
+statistics.usage.read
+statistics.operations.read
 admin
 ```
 
-The normal ChatGPT MCP actor receives knowledge read/write, ontology read/propose/apply, and `feedback.create`. Feedback administration remains reserved for privileged actors.
+The normal ChatGPT MCP actor receives knowledge read/write, ontology read/propose/apply, and `feedback.create`. After an authorized Statistics deploy it also receives the three dedicated statistics capabilities. Those grants are explicit; `knowledge.read` is not expanded. Actor-level usage breakdowns remain admin-only. Feedback administration remains reserved for privileged actors.
 
 ## Mutation envelope
 

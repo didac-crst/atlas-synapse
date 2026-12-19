@@ -40,3 +40,8 @@ class ActorRepository:
         self._session.add(actor)
         self._session.flush()
         return actor
+
+    def replace_capabilities(self, actor: Actor, capabilities: list[str]) -> Actor:
+        actor.capabilities = list(capabilities)
+        self._session.flush()
+        return actor

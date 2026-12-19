@@ -32,6 +32,7 @@ def pytest_configure() -> None:
     assert_test_database_url(os.environ["DATABASE_URL"])
     # Production defaults fail closed; tests explicitly enable a local admin token.
     os.environ.setdefault("ADMIN_API_TOKEN", "test-admin-token")
+    os.environ["USAGE_MAINTENANCE_ENABLED"] = "false"
 
 
 def _database_url() -> str:

@@ -44,6 +44,12 @@ def run_worker_forever(
             worker = MutationWorker(session, worker_id=wid, settings=cfg)
             processed = worker.run_once(limit=cfg.mutation_worker_batch_size)
             session.commit()
+            try:
+                from semantic_memory.services.statistics.usage import run_usage_maintenance
+
+                run_usage_maintenance(cfg)
+            except Exception:  # noqa: BLE001
+                logger.exception("usage maintenance failed")
         except Exception:  # noqa: BLE001
             logger.exception("mutation worker iteration failed")
             session.rollback()

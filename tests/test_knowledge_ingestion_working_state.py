@@ -495,4 +495,4 @@ def test_migration_head_includes_knowledge_ingestion_tables(db_session: Session)
     }
     assert required.issubset(tables)
     version = db_session.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-    assert version == "n1a2b3c4d5e6"
+    assert version == "p1a2b3c4d5e6"

@@ -25,6 +25,7 @@ from semantic_memory.mcp.tools import (
     OperationsMCPTools,
     RetrievalMCPTools,
     StatementMCPTools,
+    StatisticsMCPTools,
     TimeEventsMCPTools,
 )
 from semantic_memory.runtime_info import runtime_config
@@ -64,6 +65,11 @@ from semantic_memory.schemas.proposals import (
     ProposeClassRequest,
     ProposeConstraintRequest,
     ProposePredicateRequest,
+)
+from semantic_memory.schemas.statistics import (
+    GetStatisticsBreakdownRequest,
+    GetStatisticsRequest,
+    GetStatisticsTimeseriesRequest,
 )
 from semantic_memory.schemas.retrieval import (
     QueryObservationsRequest,
@@ -680,6 +686,33 @@ def build_all_mcp_tools() -> list[ToolSpec]:
             surface=McpToolSurface.AGENT,
         ),
         _payload_tool(
+            "get_statistics",
+            "Return current AtlasSynapse statistics from the published metric catalogue. "
+            "Deterministic aggregates; not LLM-generated. Read-only.",
+            lambda session, payload: StatisticsMCPTools(session).get_statistics(payload),
+            request_model=GetStatisticsRequest,
+            surface=McpToolSurface.AGENT,
+        ),
+        _payload_tool(
+            "get_statistics_breakdown",
+            "Break down one catalogue metric by a documented grouping dimension.",
+            lambda session, payload: StatisticsMCPTools(session).get_statistics_breakdown(
+                payload
+            ),
+            request_model=GetStatisticsBreakdownRequest,
+            surface=McpToolSurface.AGENT,
+        ),
+        _payload_tool(
+            "get_statistics_timeseries",
+            "Return a UTC daily event series for a documented historical-event metric. "
+            "Creation timestamps are events, not reconstructed historical state.",
+            lambda session, payload: StatisticsMCPTools(session).get_statistics_timeseries(
+                payload
+            ),
+            request_model=GetStatisticsTimeseriesRequest,
+            surface=McpToolSurface.AGENT,
+        ),
+        _payload_tool(
             "search_memory",
             "Search memory (entities + statements). Prefer this for ordinary agent lookup. "
             "Claims and Claim-binding statements are excluded unless include_claims=true.",
@@ -935,7 +968,9 @@ def _agent_instructions(cfg: Settings) -> str:
             "get_learning_assessment; list_learning_assessments is an index only. "
             "Interpret progress with assessment_coverage_ratio, average_assessed_mastery, "
             "demonstrated_mastery_ratio, and scope_ready. curriculum_ready is true only "
-            "when the enrolled scope is marked complete. Mutations need request_id + "
+            "when the enrolled scope is marked complete. Overview counts use "
+            "get_statistics / get_statistics_breakdown / get_statistics_timeseries. "
+            "Mutations need request_id + "
             "idempotency_key."
         )
     return (
@@ -972,4 +1007,7 @@ def run_mcp_server(settings: Settings | None = None) -> None:
         raise RuntimeError(
             f"MCP transport '{cfg.mcp_transport}' is not implemented; use MCP_TRANSPORT=stdio"
         )
+    from semantic_memory.services.statistics.maintenance import start_usage_maintenance
+
+    start_usage_maintenance(cfg)
     build_mcp_server(cfg).run()

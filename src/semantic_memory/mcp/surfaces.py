@@ -115,6 +115,9 @@ AGENT_TOOL_NAMES: frozenset[str] = frozenset(
         "get_learning_assessment",
         "get_curriculum_progress",
         "get_learning_mastery_as_of",
+        "get_statistics",
+        "get_statistics_breakdown",
+        "get_statistics_timeseries",
     }
 )
 
@@ -156,6 +159,9 @@ OPTION_B_TOOL_NAMES: frozenset[str] = frozenset(
         "query_observations",
         "search_ontology",
         "get_ontology_context",
+        "get_statistics",
+        "get_statistics_breakdown",
+        "get_statistics_timeseries",
         "stage_changes",
         "commit_changes",
         "get_changeset",

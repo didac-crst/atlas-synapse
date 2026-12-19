@@ -16,6 +16,7 @@ import logging
 import sys
 import threading
 import time
+import uuid
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -64,6 +65,55 @@ class StdioMCPServer:
         self._stdout: BinaryIO = stdout or sys.stdout.buffer
         self._max_inflight = max_inflight
         self._write_lock = threading.Lock()
+
+    def _record_usage(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        *,
+        outcome: str,
+        duration_ms: float,
+        result: dict[str, Any] | None,
+    ) -> None:
+        try:
+            from semantic_memory.config import get_settings
+            from semantic_memory.services.statistics.usage import (
+                classify_mcp_operation,
+                correlation_from_mapping,
+                explicit_entity_id_from_mcp,
+                record_consumer_request,
+                summarize_payload,
+            )
+
+            settings = get_settings()
+            payload = arguments.get("payload") if isinstance(arguments, dict) else None
+            if not isinstance(payload, dict):
+                payload = arguments if isinstance(arguments, dict) else None
+            entity_count, statement_count, empty = summarize_payload(result)
+            explicit = explicit_entity_id_from_mcp(name, arguments if isinstance(arguments, dict) else {})
+            request_id, trace_id, idempotency_key = correlation_from_mapping(
+                payload if isinstance(payload, dict) else None
+            )
+            actor = settings.mcp_actor_key
+            record_consumer_request(
+                interface="mcp",
+                operation_name=name,
+                actor_key=actor,
+                consumer_key=actor,
+                access_class=classify_mcp_operation(name),
+                outcome=outcome,
+                duration_ms=duration_ms,
+                returned_entity_count=entity_count,
+                returned_statement_count=statement_count,
+                empty_result=empty,
+                explicit_entity_id=explicit,
+                request_id=request_id,
+                trace_id=trace_id,
+                idempotency_key=idempotency_key,
+                settings=settings,
+            )
+        except Exception:
+            logger.warning("MCP usage telemetry failed", exc_info=True)
 
     def run(self) -> None:
         """Read forever; dispatch ``tools/call`` concurrently up to ``max_inflight``.
@@ -206,6 +256,13 @@ class StdioMCPServer:
             try:
                 result = tool.handler(**arguments)
             except TypeError:
+                self._record_usage(
+                    name,
+                    arguments,
+                    outcome="rejected",
+                    duration_ms=(time.perf_counter() - started) * 1000,
+                    result=None,
+                )
                 logger.info(
                     "mcp_tool_timing",
                     extra={
@@ -230,6 +287,13 @@ class StdioMCPServer:
                     },
                 }
             except Exception:
+                self._record_usage(
+                    name,
+                    arguments,
+                    outcome="error",
+                    duration_ms=(time.perf_counter() - started) * 1000,
+                    result=None,
+                )
                 logger.exception("MCP tool %s failed", name)
                 logger.info(
                     "mcp_tool_timing",
@@ -254,10 +318,18 @@ class StdioMCPServer:
                         "isError": True,
                     },
                 }
+            is_error = bool(isinstance(result, dict) and result.get("error_code") is not None)
             serialize_started = time.perf_counter()
             text = json.dumps(result, ensure_ascii=False)
             serialize_ms = round((time.perf_counter() - serialize_started) * 1000, 3)
             total_ms = round((time.perf_counter() - started) * 1000, 3)
+            self._record_usage(
+                name,
+                arguments,
+                outcome="rejected" if is_error else "success",
+                duration_ms=total_ms,
+                result=result if isinstance(result, dict) else None,
+            )
             logger.info(
                 "mcp_tool_timing",
                 extra={

@@ -27,7 +27,7 @@ def test_agent_surface_is_small_and_intent_shaped() -> None:
     tools = build_mcp_tools(settings=Settings(mcp_tool_surface="agent"))
     names = {tool.name for tool in tools}
     assert names == set(AGENT_TOOL_NAMES)
-    assert len(names) == 48
+    assert len(names) == 51
     assert LEARNING_TOOL_NAMES <= names
     assert len(LEARNING_TOOL_NAMES) == 17
     assert "search_memory" in names
@@ -64,6 +64,9 @@ def test_agent_surface_is_small_and_intent_shaped() -> None:
     assert "get_class" not in names
     assert "get_predicate" not in names
     assert "get_runtime_config" not in names
+    assert "get_statistics" in names
+    assert "get_statistics_breakdown" in names
+    assert "get_statistics_timeseries" in names
 
 
 def test_advanced_includes_agent_plus_investigation() -> None:
@@ -178,7 +181,7 @@ def test_option_b_surface_is_clean_break() -> None:
     tools = build_mcp_tools(settings=Settings(mcp_tool_surface="option_b"))
     names = {tool.name for tool in tools}
     assert names == set(OPTION_B_TOOL_NAMES)
-    assert len(names) == 22
+    assert len(names) == 25
     assert names.isdisjoint(LEGACY_GOVERNED_MCP_WRITE_TOOLS)
     assert "stage_changes" in names
     assert "commit_changes" in names

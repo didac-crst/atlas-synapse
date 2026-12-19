@@ -24,6 +24,11 @@ def run_migrate() -> None:
     alembic_cfg = Config("alembic.ini")
     alembic_cfg.set_main_option("sqlalchemy.url", cfg.sqlalchemy_database_uri)
     command.upgrade(alembic_cfg, "head")
+    from semantic_memory.db import configure_engine
+    from semantic_memory.services.statistics.maintenance import apply_statistics_runtime_setup
+
+    configure_engine(cfg)
+    apply_statistics_runtime_setup(cfg)
 
 
 def run_mcp() -> None:

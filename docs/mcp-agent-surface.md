@@ -26,8 +26,8 @@ uses **`option_b`**. HTTP governed writes are gated separately by
 
 | Catalog | Tool count |
 | --- | ---: |
-| Compatibility `agent` | **48** |
-| Clean-break `option_b` | **22** |
+| Compatibility `agent` | **51** in the Statistics workspace; production remains **48** until an authorized Statistics deploy |
+| Clean-break `option_b` | **25** in the Statistics workspace; production Option B remains unauthorized |
 
 ## Compatibility `agent` catalog
 
@@ -37,7 +37,8 @@ legacy governed writes (`assert_statement`, `assert_batch`, `correct_statement`,
 `answer_identity_clarification`, `apply_ontology_proposal`,
 `repair_supersession_integrity`), plus `stage_changes`, `get_changeset`,
 `commit_changes`, and the 17 Learning tools (curriculum authoring, enrollment,
-assessments, evidence retrieval, mastery, and progress). Learning mutations still
+assessments, evidence retrieval, mastery, and progress), plus `get_statistics`,
+`get_statistics_breakdown`, and `get_statistics_timeseries`. Learning mutations still
 use the universal prepare/commit engine (`LEARNING_APPLY`, `CommitPolicy.AUTO`).
 They AUTO-commit immediately, reject `dry_run` and unknown fields, and do not
 stage. Knowledge writes that support preview still use `stage_changes` /
@@ -52,6 +53,9 @@ get_timeline
 query_observations
 search_ontology
 get_ontology_context
+get_statistics
+get_statistics_breakdown
+get_statistics_timeseries
 get_ontology_proposal
 stage_changes
 get_changeset

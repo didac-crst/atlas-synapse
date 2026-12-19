@@ -1059,6 +1059,42 @@ class LearningMCPTools:
             )
 
 
+class StatisticsMCPTools:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def get_statistics(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._read(payload, "GetStatisticsRequest", "get_statistics")
+
+    def get_statistics_breakdown(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._read(payload, "GetStatisticsBreakdownRequest", "get_breakdown")
+
+    def get_statistics_timeseries(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._read(payload, "GetStatisticsTimeseriesRequest", "get_timeseries")
+
+    def _read(self, payload: dict[str, Any], schema_name: str, method: str) -> dict[str, Any]:
+        import semantic_memory.schemas.statistics as statistics_schemas
+        from semantic_memory.services.statistics import StatisticsService
+
+        try:
+            prepared = prepare_mcp_read_payload(self._session, payload)
+            model = getattr(statistics_schemas, schema_name)
+            req = model.model_validate(prepared)
+            result = getattr(StatisticsService(self._session), method)(req)
+            if isinstance(result, list):
+                return {"metrics": [item.model_dump(mode="json") for item in result]}
+            return result.model_dump(mode="json")
+        except DomainError as exc:
+            return _error(exc)
+        except (ValidationError, ValueError) as exc:
+            return _error(
+                ValidationFailedError(
+                    "Request validation failed",
+                    details={"error": str(exc)},
+                )
+            )
+
+
 class _DictResult:
     def __init__(self, data: dict[str, Any]) -> None:
         self._data = data

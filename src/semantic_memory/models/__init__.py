@@ -122,6 +122,11 @@ from semantic_memory.models.provenance import (
     StatementEvidence,
 )
 from semantic_memory.models.reasoning import Conflict
+from semantic_memory.models.statistics import (
+    ConsumerRequestEvent,
+    UsageDailyAggregate,
+    UsageTelemetryStatus,
+)
 
 __all__ = [
     "Actor",
@@ -230,5 +235,8 @@ __all__ = [
     "StatementEvidence",
     "StatementQualifier",
     "StatementStatus",
+    "ConsumerRequestEvent",
+    "UsageDailyAggregate",
+    "UsageTelemetryStatus",
     "ValueKind",
 ]

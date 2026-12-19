@@ -229,6 +229,44 @@ class Settings(BaseSettings):
         default_factory=lambda: [cap.value for cap in DEFAULT_AGENT_CAPABILITIES],
         alias="DEFAULT_ACTOR_CAPABILITIES",
     )
+    usage_tracking_enabled: bool = Field(
+        default=True,
+        alias="USAGE_TRACKING_ENABLED",
+        description=(
+            "Record lightweight consumer request telemetry at the HTTP/MCP boundary. "
+            "Failures never block knowledge operations."
+        ),
+    )
+    usage_raw_retention_days: int = Field(
+        default=30,
+        alias="USAGE_RAW_RETENTION_DAYS",
+        ge=1,
+        le=3650,
+        description="Days to retain raw consumer_request_event rows. Daily aggregates are kept.",
+    )
+    usage_maintenance_enabled: bool = Field(
+        default=True,
+        alias="USAGE_MAINTENANCE_ENABLED",
+        description=(
+            "Run scheduled usage aggregation and raw retention in the API process. "
+            "Aggregation rebuilds daily totals before expired raw events are deleted."
+        ),
+    )
+    usage_maintenance_interval_seconds: int = Field(
+        default=3600,
+        alias="USAGE_MAINTENANCE_INTERVAL_SECONDS",
+        ge=30,
+        le=86400,
+        description="Interval for scheduled usage aggregation and raw retention.",
+    )
+    statistics_grant_actor_keys: list[str] = Field(
+        default_factory=lambda: ["chatgpt"],
+        alias="STATISTICS_GRANT_ACTOR_KEYS",
+        description=(
+            "Actor keys that receive the dedicated statistics capabilities. "
+            "Existing actors are granted explicitly; knowledge.read is not expanded."
+        ),
+    )
     mutation_worker_enabled: bool = Field(default=True, alias="MUTATION_WORKER_ENABLED")
     mutation_worker_lease_seconds: int = Field(
         default=60, alias="MUTATION_WORKER_LEASE_SECONDS", ge=5, le=3600
